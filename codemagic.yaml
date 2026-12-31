@@ -107,8 +107,21 @@ workflows:
         script: |
           set -e
           KEY=/tmp/AuthKey_wisebyte.p8
-          (umask 077; printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$KEY")
           trap 'rm -f "$KEY"' EXIT
+          # the key can arrive as text, with escaped line breaks, or as a file reference; never print it
+          python3 - "$KEY" <<'PY'
+          import os, re, sys
+          k = os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY", "")
+          print("key present:", bool(k), "| file reference:", k.startswith("@file:"), "| build number:", os.environ.get("BUILD_NUMBER"))
+          if k.startswith("@file:"): k = open(k[6:]).read()
+          elif k.startswith("@env:"): k = os.environ.get(k[5:], "")
+          k = k.replace("\\n", "\n").strip().strip('"')
+          m = re.search(r"-----BEGIN PRIVATE KEY-----(.*?)-----END PRIVATE KEY-----", k, re.S)
+          body = re.sub(r"\s+", "", m.group(1) if m else k)
+          if not body: sys.exit("No App Store Connect key available to this build")
+          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(body[i:i+64] for i in range(0, len(body), 64)) + "\n-----END PRIVATE KEY-----\n"
+          fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600); os.write(fd, pem.encode()); os.close(fd)
+          PY
           cat > /tmp/export.plist <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
