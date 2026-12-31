@@ -255,7 +255,8 @@ export default React.memo(function ScrollScreen({ active = true }) {
   if (!S.loaded) { loadState(); reset(); S.loaded = true; }
   useEffect(() => {
     scrollHooks.reload = () => { loadState(); refresh(); };
-    return () => { scrollHooks.reload = null; };
+    scrollHooks.wipe = () => { clearTimeout(seenTimer); seenTimer = null; S.pending.clear(); S.counted.clear(); S.filter = "all"; loadState(); reset(); refresh(); };
+    return () => { scrollHooks.reload = scrollHooks.wipe = null; };
   }, []);
   /* a card counts as read once it has stayed mostly on screen for 1.5 seconds */
   const timers = useRef({}), shown = useRef([[], []]), live = useRef(active); live.current = active;

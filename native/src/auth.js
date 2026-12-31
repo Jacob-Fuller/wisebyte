@@ -67,8 +67,14 @@ export const Auth = {
   recover: email => Auth.call("/recover", { body: { email } }),
   async setPassword(password) { await Auth.call("/user", { method: "PUT", body: { password }, token: await Auth.fresh() }); },
   async signOut() { try { clearTimeout(Cloud.timer); await Cloud.push(); } catch (e) {} try { const t = await Auth.fresh(); if (t) await Auth.call("/logout", { token: t }); } catch (e) {} Auth.set(null); },
-  async deleteAccount() { await Auth.call("/delete-account", { base: "/functions/v1", token: await Auth.fresh() }); Auth.set(null); },
+  async deleteAccount() { await Auth.call("/delete-account", { base: "/functions/v1", token: await Auth.fresh() }); clearTimeout(Cloud.timer); Cloud.timer = null; Auth.set(null); wipeProgress(); },
 };
+/* deleting the account also clears this device's progress: lessons, words, streak and Scroll. Purchases stay with the Apple ID. */
+function wipeProgress() {
+  for (const k of ["wbs-day", "wbs-kept", "wbs-seen", "wbs-total", "wbs-at", "wbs-welcomed", "wbgo"]) Store.set(k, null);
+  if (scrollHooks.wipe) scrollHooks.wipe();
+  E.resetProgress(); E.flushSave();
+}
 
 /* Merging only ever adds progress: maps combine, numbers take the higher value,
    flags stay set once set, lists are joined, dates take the later one. */
@@ -95,7 +101,7 @@ export async function webEntitlement() {
   if (!r.ok) throw new Error("Couldn't check the subscription");
   return (await r.json())[0] || null;
 }
-export const scrollHooks = { reload: null };
+export const scrollHooks = { reload: null, wipe: null };
 export const Cloud = {
   timer: null, busy: false, last: 0,
   async req(method, query, body) {
@@ -131,6 +137,7 @@ export const Cloud = {
     Cloud.busy = true;
     try {
       const rows = await Cloud.req("GET", "?select=data&user_id=eq." + encodeURIComponent(u.id));
+      if (!Auth.user() || Auth.user().id !== u.id) return;   // signed out or deleted while this was loading
       const d = rows && rows[0] && rows[0].data;
       if (d && d.profile) {
         const merged = E.mergeProfile(mergeVal(E.state, E.mergeProfile(d.profile)));

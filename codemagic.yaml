@@ -65,7 +65,7 @@ workflows:
       vars:
         APP_STORE_APPLE_ID: "6818404230"
       node: 22
-      xcode: latest
+      xcode: 26.5   # not "latest": apps built with Xcode 27 close on opening until Expo is on SDK 58+ (needed by April 2027)
       cocoapods: default
     scripts:
       - name: Install dependencies
@@ -87,6 +87,12 @@ workflows:
           cd ios && pod install
           # current Xcode refuses pods that ask for iOS versions older than 15
           perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = (\d+)(\.\d+)?;/$1 < 15 ? "IPHONEOS_DEPLOYMENT_TARGET = 15.1;" : $&/e' Pods/Pods.xcodeproj/project.pbxproj
+      - name: Check the iOS SDK
+        script: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version); echo "iOS SDK $SDK"
+          if [ "${SDK%%.*}" -ge 27 ] && ! grep -q UIApplicationSceneManifest native/ios/Wisebyte/Info.plist; then
+            echo "This app would close on opening when built with the iOS $SDK SDK. Use Xcode 26."; exit 1
+          fi
       - name: Set build number
         script: |
           LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
@@ -165,5 +171,5 @@ workflows:
         APP_STORE_APPLE_ID: "6818404230"
         EXPO_PUBLIC_TESTER_UNLOCK: "1"
       node: 22
-      xcode: latest
+      xcode: 26.5   # not "latest": apps built with Xcode 27 close on opening until Expo is on SDK 58+ (needed by April 2027)
       cocoapods: default

@@ -200,7 +200,7 @@ function Body({ s }) {
       text="This deletes your streak, XP, lessons, words and achievements on this device. It can't be undone. Your subscription isn't affected."
       onConfirm={() => { E.resetProgress(); closeSheet(); toast("Progress reset"); }} />;
     case "delete": return <Confirm danger title="Delete your account?" action="Delete my account"
-      text="This permanently deletes your Wisebyte account, its email address and your backed-up progress. It can't be undone. Your progress on this device stays, and your subscription isn't affected (cancel it in your App Store account if you want to)."
+      text="This permanently deletes your Wisebyte account, its email address and all your progress, including on this device. It can't be undone. App Store purchases aren't affected: cancel a subscription in your App Store account."
       onConfirm={() => Auth.deleteAccount().then(() => { closeSheet(); toast("Your account has been deleted"); changed(); }).catch(e => { closeSheet(); toast(e.message); })} />;
   }
   return null;
