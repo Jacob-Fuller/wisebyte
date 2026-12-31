@@ -52,7 +52,8 @@
      App Store or Microsoft Store app) can't unlock anything and is asked to
      get the app from a store. Everywhere else (the Claude preview, localhost)
      runs in preview mode with everything unlocked. Example: ["wisebyte.app"] */
-  const PRODUCTION_HOSTS = ["wisebyte.app"];
+  const PRODUCTION_HOSTS = ["wisebyte.app", "jacob-fuller.github.io"];
+  const APP_STORE_URL = "https://apps.apple.com/app/id6818404230";
   /* PAYWALL SWITCH: true = everything unlocked, no paywall anywhere (testing).
      Set back to false before release to turn subscriptions on again. */
   const PAYWALL_OFF = false;
@@ -244,9 +245,9 @@
         ${S.cfg.lifeName ? `<button class="plan" data-plan="life" aria-pressed="${pick === "life"}"><span><b>${esc(S.cfg.lifeName)}</b><small>Pay once, keep it forever</small></span><span class="pr">${esc(price("life"))}<small><br>one time</small></span></button>` : ""}
         ${ALL_ACCESS ? `<button class="plan" data-plan="all" aria-pressed="${pick === "all"}"><span><b>${esc(ALL.name)}<span class="tag">All 4 apps</span></b><small>${esc(ALL.blurb)}</small></span><span class="pr">${esc(price("all"))}<small><br>per month</small></span></button>` : ""}
       </div>
-      <button class="go" id="wbpwbuy" ${S.busy || S.mode === "web" ? "disabled" : ""}>${S.mode === "web" ? "Get the app from the App Store or Microsoft Store" : S.mode === "preview" ? "Available in the app store version" : pick === "life" ? `Buy ${esc(S.cfg.lifeName)} for ${esc(price("life"))}` : tr ? `Start ${esc(tr)} free, then ${esc(price(pick))} a month` : `Subscribe for ${esc(price(pick))} a month`}</button>
+      <button class="go" id="wbpwbuy" ${S.busy ? "disabled" : ""}>${S.mode === "web" ? "Get Wisebyte on the App Store" : S.mode === "preview" ? "Available in the app store version" : pick === "life" ? `Buy ${esc(S.cfg.lifeName)} for ${esc(price("life"))}` : tr ? `Start ${esc(tr)} free, then ${esc(price(pick))} a month` : `Subscribe for ${esc(price(pick))} a month`}</button>
       <p class="msg" id="wbpwmsg" aria-live="polite">${esc(opt.reason)}</p>
-      ${S.mode === "web" ? `<p class="note">Subscriptions are sold inside the ${esc(S.cfg.name)} app from the App Store (iPhone and iPad) or the Microsoft Store (Windows). Already subscribed? Open the app there.</p>` : ""}
+      ${S.mode === "web" ? `<p class="note">Subscriptions are sold inside the ${esc(S.cfg.name)} iPhone app. Already subscribed? Open the app there.</p>` : ""}
       ${S.mode === "preview" ? `<p class="note">This is the preview version, so everything is already unlocked. Subscriptions are sold in the App Store and Microsoft Store versions.</p>` : ""}
       <p class="fine">${S.cfg.lifeName ? `${esc(S.cfg.lifeName)} is a one-time purchase of ${esc(price("life"))} with no subscription. ` : ""}Monthly plan: auto-renewing subscription. ${esc(S.cfg.name)} is ${esc(price("own"))} a month.${ALL_ACCESS ? ` ${esc(ALL.name)} is ${esc(price("all"))} a month and unlocks ${esc(ALL.blurb)} on this device's ${esc(storeName)}.` : ""}${tr ? ` Free trials are for new subscribers; if you don't cancel before the trial ends, the subscription starts automatically.` : ""} ${renewal}</p>
       ${S.opts.account && S.opts.account.label() ? `<div class="links"><button data-l="account">${esc(S.opts.account.label())}</button></div>` : ""}
@@ -256,6 +257,7 @@
     el.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => { pick = b.dataset.plan; showPaywall(opt); });
     el.querySelector("#wbpwbuy").onclick = () => guard(async () => {
       if (S.mode === "preview") { hidePaywall(); return; }
+      if (S.mode === "web") { location.href = APP_STORE_URL; return; }
       S.busy = true; showPaywall(opt);
       try { await api.buy(pick); } catch (e) { S.busy = false; showPaywall(Object.assign({}, opt, { reason: e.message || "Something went wrong. You haven't been charged." })); return; }
       S.busy = false;
