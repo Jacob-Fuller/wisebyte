@@ -63,7 +63,7 @@ export default function AccountScreen() {
   const tt = totalSecs >= 3600 ? Math.floor(totalSecs / 3600) + "h " + Math.round((totalSecs % 3600) / 60) + "m" : Math.round(totalSecs / 60) + "m";
   const topicsMastered = cats.filter(c => c.pct >= 80).length;
   const games = E.activeActs().filter(a => a.pillar === "think");
-  const stat = (b, s) => <View key={s} style={{ width: "31.8%", paddingVertical: 12, paddingHorizontal: 10, borderRadius: 14, backgroundColor: C.surface2, gap: 2 }}>
+  const stat = (b, s) => <View key={s} style={{ width: "31%", paddingVertical: 12, paddingHorizontal: 10, borderRadius: 14, backgroundColor: C.surface2, gap: 2 }}>
     <Text style={{ fontFamily: F.mono, fontSize: 19, lineHeight: 23, color: C.ink }}>{b}</Text><Text style={{ fontFamily: F.body6, fontSize: 12, color: C.ink2 }}>{s}</Text></View>;
   return (
     <>
@@ -115,7 +115,7 @@ export default function AccountScreen() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
           {E.ACHIEVEMENTS.map(a => { const on = !!S.ach[a.id];
             return (
-              <Tap key={a.id} onPress={() => openSheet("ach", { id: a.id })} style={{ width: "31.8%", alignItems: "center", gap: 5, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 14, backgroundColor: on ? C.goldSoft : C.surface2, opacity: on ? 1 : 0.72 }}>
+              <Tap key={a.id} onPress={() => openSheet("ach", { id: a.id })} style={{ width: "31%", alignItems: "center", gap: 5, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 14, backgroundColor: on ? C.goldSoft : C.surface2, opacity: on ? 1 : 0.72 }}>
                 <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: on ? C.gold : C.line }}><Icon name={a.icon} size={21} color={on ? C.surface : C.ink2} /></View>
                 <Text style={{ fontFamily: F.body7, fontSize: 13, lineHeight: 16, color: C.ink, textAlign: "center" }}>{a.name}</Text>
                 <Text style={{ fontFamily: F.body, fontSize: 11, lineHeight: 14, color: C.ink2, textAlign: "center" }}>{a.desc}</Text>
