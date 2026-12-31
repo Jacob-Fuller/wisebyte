@@ -131,8 +131,8 @@ export default function App() {
       E.loadState();
       Notify.init();
       setReady(true);
+      Auth.load().catch(() => {});   // first, so a website plan is recognised straight away
       Purchases.init().catch(() => {});
-      Auth.load().catch(() => {});
     })();
   }, []);
   const go = ready && (fontsOk || fontErr);

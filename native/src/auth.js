@@ -12,7 +12,7 @@ const AUTH_CONFIG = {
 const AUTH_KEY = "wb-auth";
 
 export const Auth = {
-  session: null,
+  session: null, onUser: null,
   configured: () => !!(AUTH_CONFIG.url && AUTH_CONFIG.anonKey),
   user: () => Auth.session && Auth.session.user,
   async load() {
@@ -24,6 +24,7 @@ export const Auth = {
   set(s) {
     Auth.session = s ? { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600), user: { id: s.user.id, email: s.user.email } } : null;
     Store.set(AUTH_KEY, Auth.session);
+    if (Auth.onUser) Auth.onUser();
   },
   async call(path, { method = "POST", body, token, base = "/auth/v1" } = {}) {
     let r;
@@ -86,6 +87,13 @@ export function mergeVal(a, b) {
   if (typeof a === "boolean" && typeof b === "boolean") return a || b;
   if (typeof a === "string" && typeof b === "string" && DATE_RE.test(a) && DATE_RE.test(b)) return a > b ? a : b;
   return a;
+}
+/* a plan bought on wisebyte.app belongs to the account, so it unlocks the app too */
+export async function webEntitlement() {
+  const t = await Auth.fresh(), u = Auth.user(); if (!t || !u) return null;
+  const r = await fetch(AUTH_CONFIG.url + "/rest/v1/entitlements?select=lifetime,monthly_until&user_id=eq." + encodeURIComponent(u.id), { headers: { apikey: AUTH_CONFIG.anonKey, Authorization: "Bearer " + t } });
+  if (!r.ok) throw new Error("Couldn't check the subscription");
+  return (await r.json())[0] || null;
 }
 export const scrollHooks = { reload: null };
 export const Cloud = {

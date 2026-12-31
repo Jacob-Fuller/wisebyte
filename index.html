@@ -2529,6 +2529,27 @@ const APP = {
   developer: "Wisebyte", email: "contact@wisebyte.app",
   privacyUrl: "privacy.html", termsUrl: "terms.html",   // replace with your public URLs once hosted
 };
+/* Website subscriptions: the server starts Stripe Checkout and keeps one `entitlements` row per account. */
+const WebBilling = {
+  user: () => Auth.user(),
+  call: async body => Auth.call("/billing", { base: "/functions/v1", token: Auth.user() ? await Auth.fresh() : undefined, body }),
+  enabled: async () => (await Auth.call("/billing", { base: "/functions/v1", body: { action: "status" } })).enabled === true,
+  async row() {
+    const t = await Auth.fresh(), u = Auth.user(); if (!t || !u) return null;
+    const r = await fetch(AUTH_CONFIG.url.replace(/\/+$/, "") + "/rest/v1/entitlements?select=lifetime,monthly_status,monthly_until,trial_used&user_id=eq." + encodeURIComponent(u.id), { headers: { apikey: AUTH_CONFIG.anonKey, Authorization: "Bearer " + t } });
+    if (!r.ok) throw new Error("Couldn't check the subscription");
+    return (await r.json())[0] || null;
+  },
+  checkout: async plan => (await WebBilling.call({ action: "checkout", plan })).url,
+  portal: () => WebBilling.call({ action: "portal" }).then(j => { location.href = j.url; }).catch(e => toast(e.message)),
+  /* back from Stripe: the payment can take a few seconds to reach us */
+  async welcome() {
+    if (!/[?&]subscribed=1/.test(location.search)) return;
+    history.replaceState(null, "", location.pathname);
+    for (let i = 0; i < 10; i++) { if (await WBStore.syncWeb()) return toast("You're subscribed. Welcome to Wisebyte."); await new Promise(r => setTimeout(r, 1500)); }
+    toast("Your payment is still being confirmed. Reopen Wisebyte in a minute.");
+  },
+};
 /* Subscriptions live in store.js (shared by all four Wisebyte apps). */
 const Sub = {
   init() {
@@ -2540,7 +2561,8 @@ const Sub = {
       features: ["Every lesson and Compendium course, with mastery exams", "The Arena: brain games, quizzes and Fact or Fiction?", "Spaced Review, so you keep what you learn", "New lessons added regularly"],
       termsUrl: APP.termsUrl, privacyUrl: APP.privacyUrl,
       account: { label: () => Auth.configured() && !Auth.user() ? "Create account or sign in" : "", open: () => authSheet("signup") },
-    }).then(() => WBStore.require()).catch(() => {});
+      web: WebBilling,
+    }).then(() => { WBStore.require(); return WebBilling.welcome(); }).catch(() => {});
   },
 };
 function openExternal(url) {
@@ -2584,7 +2606,7 @@ function aboutSheet() {
     <p class="muted">Bite-sized lessons in knowledge, words, life skills, ideas and thinking, for curious Australians.</p>
     <div class="set-list">
       <button class="set-row" data-act="restore"><span>Restore purchases<small>Already subscribed on this account?</small></span></button>
-      <button class="set-row" data-act="manage-sub"><span>Manage subscription<small>Change or cancel in your App Store account settings</small></span></button>
+      <button class="set-row" data-act="manage-sub"><span>Manage subscription<small>${WBStore.webBilling ? "Change or cancel your plan" : "Change or cancel in your App Store account settings"}</small></span></button>
       <button class="set-row" data-act="open-doc" data-id="${APP.privacyUrl}"><span>Privacy Policy<small>How Wisebyte handles your data</small></span></button>
       <button class="set-row" data-act="open-doc" data-id="${APP.termsUrl}"><span>Terms of Use</span></button>
       <button class="set-row" data-act="open-doc" data-id="mailto:${APP.email}?subject=Wisebyte%20support"><span>Contact support<small>${esc(APP.email)}</small></span></button>
@@ -2622,6 +2644,7 @@ const Auth = {
     try { Auth.session = raw ? JSON.parse(raw) : null; } catch (e) { Auth.session = null; }
     if (Auth.session && Auth.configured()) { try { await Auth.fresh(); } catch (e) { if (e.status === 400 || e.status === 401) Auth.set(null); } }
     if (tab === "me") render();
+    try { WBStore.syncWeb(); } catch (e) {}
     if (Auth.user()) Cloud.sync();
   },
   set(s) {
@@ -2814,7 +2837,7 @@ async function authSubmit(form) {
     btn.disabled = false; btn.textContent = label; fail(e.message);
   }
 }
-function authDone(msg) { closeSheet(); toast(msg); if (tab === "me") render(); try { WBStore.refresh(); } catch (e) {} Cloud.sync(); }
+function authDone(msg) { closeSheet(); toast(msg); if (tab === "me") render(); try { WBStore.refresh(); WBStore.syncWeb(); } catch (e) {} Cloud.sync(); }
 
 /* ============ 10. EVENTS ============ */
 const toastQ = []; let toastBusy = false;
@@ -2860,9 +2883,9 @@ document.addEventListener("click", ev => {
     case "auth": return authSheet(id);
     case "auth-resend-reset": return Auth.recover(authEmail).then(() => authSheet("reset", "If there's an account for this email, a new code is on its way.")).catch(e => authSheet("reset", e.message, true));
     case "auth-resend": return Auth.resend(authEmail).then(() => authSheet("verify", "New code sent.")).catch(e => authSheet("verify", e.message, true));
-    case "auth-signout": return Auth.signOut().then(() => { toast("Signed out"); render(); });
+    case "auth-signout": return Auth.signOut().then(() => { toast("Signed out"); render(); WBStore.syncWeb(); });
     case "auth-delete": return authDeleteSheet();
-    case "auth-delete-confirm": el.disabled = true; el.textContent = "Deleting…"; return Auth.deleteAccount().then(() => { closeSheet(); toast("Your account has been deleted"); render(); }).catch(e => { closeSheet(); toast(e.message); });
+    case "auth-delete-confirm": el.disabled = true; el.textContent = "Deleting…"; return Auth.deleteAccount().then(() => { closeSheet(); toast("Your account has been deleted"); render(); WBStore.syncWeb(); }).catch(e => { closeSheet(); toast(e.message); });
     case "add-word": addWord(w, "library"); addXp(RULES.xp.wordAdd); wrapUp(); toast(`Added “${w}” to your words`); render(); return wordSheet(w);
     case "remove-word": delete state.words[w]; save(); closeSheet(); toast(`Removed “${w}”`); return render();
     case "lookup-add": { const e = entry(lookupState.w) || lookupState.entry; if (e.custom) state.custom[e.w] = e; state.stats.lookups++; addWord(e.w, "lookup"); addXp(RULES.xp.wordAdd); wrapUp(); toast(`Added “${e.w}” to your words`); return render(); }

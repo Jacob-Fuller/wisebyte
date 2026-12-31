@@ -1,7 +1,9 @@
 /* Subscriptions: Wisebyte Monthly (auto-renewing) and Wisebyte Lifetime (one-time). Same rules as the web store.js. */
 import WbStore from "../modules/wb-store";
 import * as Store from "./storage";
-import { ui, changed } from "./bus";
+import { ui, changed, toast } from "./bus";
+import { AppState } from "react-native";
+import { Auth, webEntitlement } from "./auth";
 
 const CFG = {
   name: "Wisebyte", price: "$9.99", ios: "au.wisebyte.wisebyte.monthly",
@@ -16,6 +18,22 @@ const S = { mode: WbStore ? "apple" : "preview", own: false, life: false, prices
 const remember = () => Store.set(CACHE_KEY, { own: S.own, all: false, life: S.life, at: Date.now() });
 function recall() { const r = Store.get(CACHE_KEY, null); if (!r) return; if (r.life) S.life = true; if (Date.now() - r.at < GRACE) S.own = !!r.own; }
 
+/* plans bought on wisebyte.app, remembered so they still work offline */
+const WEB_KEY = "wisebyte.web";
+let web = null, webAt = 0;
+const webOk = () => !!web && !!Auth.user() && Auth.user().id === web.uid && (web.life || web.until > Date.now());
+async function syncWeb() {
+  const u = Auth.user();
+  if (!u) { if (web) { web = null; Store.set(WEB_KEY, null); } sync(); return; }
+  webAt = Date.now();
+  try {
+    const r = await webEntitlement();
+    if (!Auth.user() || Auth.user().id !== u.id) return;
+    web = { uid: u.id, life: !!(r && r.lifetime), until: r && r.monthly_until ? Date.parse(r.monthly_until) : 0 };
+    Store.set(WEB_KEY, web);
+  } catch (e) {}
+  sync();
+}
 async function refresh() {
   if (!WbStore) return;
   try {
@@ -57,17 +75,26 @@ const api = {
   get lifetime() { return S.life; },
   async init() {
     recall();
+    web = Store.get(WEB_KEY, null);
+    /* a new sign-in, a sign-out or a different account; not every token refresh */
+    let last = Auth.user() && Auth.user().id;
+    Auth.onUser = () => { const id = Auth.user() && Auth.user().id; if (id !== last) { last = id; syncWeb(); } };
+    AppState.addEventListener("change", s => { if (s === "active" && Date.now() - webAt > 60000) syncWeb(); });
+    syncWeb();
     if (!WbStore) { sync(); return; }
     try { WbStore.addListener("onChange", () => refresh()); } catch (e) {}
     await Promise.all([loadProducts(), refresh()]);
     sync();
   },
-  entitled() { return TESTER || S.mode === "preview" || S.life || S.own; },
+  entitled() { return TESTER || S.mode === "preview" || S.life || S.own || webOk(); },
+  /* true when the only plan is one bought on the website */
+  get web() { return !S.life && !S.own && webOk(); },
   status() {
     if (TESTER) return "Tester build: everything unlocked";
     if (S.mode === "preview") return "Preview: everything unlocked";
     if (S.life) return CFG.lifeName + " (owned)";
     if (S.own) return CFG.name + " (active)";
+    if (webOk()) return web.life ? CFG.lifeName + " (owned)" : CFG.planName + " (active)";
     return "Not subscribed";
   },
   price(key) { return key === "life" ? S.prices[CFG.iosLife] || CFG.lifePrice : S.prices[CFG.ios] || CFG.price; },
@@ -86,8 +113,8 @@ const api = {
       throw new Error(e && e.message && !/^Error/.test(e.message) ? e.message : "The purchase didn't go through. You haven't been charged.");
     } finally { S.busy = false; changed(); }
   },
-  async restore() { if (!WbStore) return; try { await WbStore.restore(); } catch (e) {} await refresh(); },
-  async manage() { if (!WbStore) return; try { await WbStore.manage(); } catch (e) {} },
+  async restore() { if (!WbStore) return; try { await WbStore.restore(); } catch (e) {} await refresh(); await syncWeb(); },
+  async manage() { if (api.web) return toast("Your plan was bought at wisebyte.app. Sign in there to manage it."); if (!WbStore) return; try { await WbStore.manage(); } catch (e) {} },
   showPaywall(opt) { ui.paywall = Object.assign({ dismissable: true, reason: "" }, opt || {}); changed(); },
   hidePaywall() { if (api.entitled() || (ui.paywall && ui.paywall.dismissable)) { ui.paywall = null; changed(); } },
 };

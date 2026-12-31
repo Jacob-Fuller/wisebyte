@@ -86,6 +86,24 @@
     try { const P = cap().SharedEntitlement; if (P) await P.set({ group: GROUP, key: SHARE_KEY, value: JSON.stringify(rec) }); } catch (e) {}
     lsSet(SHARE_KEY, rec);
   }
+  /* ---------- website subscriptions (Stripe, tied to the Wisebyte account) ----------
+     Off until the server says billing is switched on; until then the website points to the App Store.
+     opts.web = { user(), enabled(), row(), checkout(plan), portal() } comes from the page. */
+  const WEB_KEY = "wisebyte.web";
+  const W = { on: false, rec: null };
+  const webOk = () => S.mode === "web" && !!W.rec && (W.rec.life || W.rec.until > now());
+  async function syncWeb() {
+    const o = S.opts.web; if (S.mode !== "web" || !o) return;
+    const u = o.user();
+    if (!u) { W.rec = null; lsSet(WEB_KEY, null); return; }
+    if (W.rec && W.rec.uid !== u.id) W.rec = null;
+    try {
+      const r = await o.row();
+      const now_ = o.user(); if (!now_ || now_.id !== u.id) return;   // signed out or switched while we were asking
+      W.rec = { uid: u.id, life: !!(r && r.lifetime), until: r && r.monthly_until ? Date.parse(r.monthly_until) : 0, trialUsed: !!(r && r.trial_used) };
+      lsSet(WEB_KEY, W.rec);
+    } catch (e) {}   // offline: keep what we knew
+  }
   /* last known status for this app, so it still opens offline */
   const remember = () => lsSet(CACHE_KEY + S.app, { own: S.own, all: S.all, life: S.life, at: now() });
   /* a lifetime purchase never expires, so it's remembered without the 40-day limit */
@@ -220,7 +238,7 @@
     return key === "all" ? S.cfg.msAll : key === "life" ? S.cfg.msLife : S.cfg.ms;
   }
   function price(key) { return S.prices[pid(key)] || (key === "all" ? ALL.price : key === "life" ? S.cfg.lifePrice : S.cfg.price); }
-  function trial(key) { return key === "life" ? null : S.intro[pid(key)] || null; }
+  function trial(key) { if (S.mode === "web") return W.on && key === "own" && !(W.rec && W.rec.trialUsed) ? "7 days" : null; return key === "life" ? null : S.intro[pid(key)] || null; }
 
   let pick = "own", lastOpt = null;
   function showPaywall(opt) {
@@ -232,7 +250,10 @@
     let el = document.getElementById("wbpw");
     if (!el) { el = document.createElement("div"); el.id = "wbpw"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Subscribe"); document.body.appendChild(el); }
     const storeName = S.mode === "apple" ? "Apple ID" : S.mode === "microsoft" ? "Microsoft account" : "store account";
-    const renewal = S.mode === "microsoft"
+    const webBuy = S.mode === "web" && W.on;
+    const renewal = webBuy
+      ? "Prices are in Australian dollars. Payment is taken by Stripe. The subscription renews automatically each month until you cancel it under Account, Subscription."
+      : S.mode === "microsoft"
       ? "Payment is charged to your Microsoft account when you confirm. The subscription renews automatically each month until you cancel it in your Microsoft account's Services & subscriptions page."
       : "Payment is charged to your Apple ID when you confirm. The subscription renews automatically each month unless you cancel at least 24 hours before the end of the current period, and your account is charged for renewal within 24 hours before the period ends. Manage or cancel any time in your App Store account settings.";
     const tr = trial(pick);
@@ -245,19 +266,20 @@
         ${S.cfg.lifeName ? `<button class="plan" data-plan="life" aria-pressed="${pick === "life"}"><span><b>${esc(S.cfg.lifeName)}</b><small>Pay once, keep it forever</small></span><span class="pr">${esc(price("life"))}<small><br>one time</small></span></button>` : ""}
         ${ALL_ACCESS ? `<button class="plan" data-plan="all" aria-pressed="${pick === "all"}"><span><b>${esc(ALL.name)}<span class="tag">All 4 apps</span></b><small>${esc(ALL.blurb)}</small></span><span class="pr">${esc(price("all"))}<small><br>per month</small></span></button>` : ""}
       </div>
-      <button class="go" id="wbpwbuy" ${S.busy ? "disabled" : ""}>${S.mode === "web" ? "Get Wisebyte on the App Store" : S.mode === "preview" ? "Available in the app store version" : pick === "life" ? `Buy ${esc(S.cfg.lifeName)} for ${esc(price("life"))}` : tr ? `Start ${esc(tr)} free, then ${esc(price(pick))} a month` : `Subscribe for ${esc(price(pick))} a month`}</button>
+      <button class="go" id="wbpwbuy" ${S.busy ? "disabled" : ""}>${S.mode === "web" && !webBuy ? "Get Wisebyte on the App Store" : S.mode === "preview" ? "Available in the app store version" : pick === "life" ? `Buy ${esc(S.cfg.lifeName)} for ${esc(price("life"))}` : tr ? `Start ${esc(tr)} free, then ${esc(price(pick))} a month` : `Subscribe for ${esc(price(pick))} a month`}</button>
       <p class="msg" id="wbpwmsg" aria-live="polite">${esc(opt.reason)}</p>
-      ${S.mode === "web" ? `<p class="note">Subscriptions are sold inside the ${esc(S.cfg.name)} iPhone app. Already subscribed? Open the app there.</p>` : ""}
+      ${webBuy ? `<p class="note">Subscribed in the iPhone app? Open Wisebyte there. App Store plans don't unlock the website.</p>` : S.mode === "web" ? `<p class="note">Subscriptions are sold inside the ${esc(S.cfg.name)} iPhone app. Already subscribed? Open the app there.</p>` : ""}
       ${S.mode === "preview" ? `<p class="note">This is the preview version, so everything is already unlocked. Subscriptions are sold in the App Store and Microsoft Store versions.</p>` : ""}
       <p class="fine">${S.cfg.lifeName ? `${esc(S.cfg.lifeName)} is a one-time purchase of ${esc(price("life"))} with no subscription. ` : ""}Monthly plan: auto-renewing subscription. ${esc(S.cfg.name)} is ${esc(price("own"))} a month.${ALL_ACCESS ? ` ${esc(ALL.name)} is ${esc(price("all"))} a month and unlocks ${esc(ALL.blurb)} on this device's ${esc(storeName)}.` : ""}${tr ? ` Free trials are for new subscribers; if you don't cancel before the trial ends, the subscription starts automatically.` : ""} ${renewal}</p>
       ${S.opts.account && S.opts.account.label() ? `<div class="links"><button data-l="account">${esc(S.opts.account.label())}</button></div>` : ""}
-      <div class="links"><button data-l="restore">Restore purchases</button><button data-l="terms">Terms of Use</button><button data-l="privacy">Privacy Policy</button>${opt.dismissable || S.mode === "preview" ? `<button data-l="close">Not now</button>` : ""}</div>
+      <div class="links">${webBuy ? `<button data-l="appstore">Get the iPhone app</button>` : `<button data-l="restore">Restore purchases</button>`}<button data-l="terms">Terms of Use</button><button data-l="privacy">Privacy Policy</button>${opt.dismissable || S.mode === "preview" ? `<button data-l="close">Not now</button>` : ""}</div>
     </div>`;
     const msg = m => { const x = document.getElementById("wbpwmsg"); if (x) x.textContent = m; };
     el.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => { pick = b.dataset.plan; showPaywall(opt); });
     el.querySelector("#wbpwbuy").onclick = () => guard(async () => {
       if (S.mode === "preview") { hidePaywall(); return; }
-      if (S.mode === "web") { location.href = APP_STORE_URL; return; }
+      if (S.mode === "web" && !W.on) { location.href = APP_STORE_URL; return; }
+      if (S.mode === "web" && !S.opts.web.user()) { S.opts.account.open(); return; }
       S.busy = true; showPaywall(opt);
       try { await api.buy(pick); } catch (e) { S.busy = false; showPaywall(Object.assign({}, opt, { reason: e.message || "Something went wrong. You haven't been charged." })); return; }
       S.busy = false;
@@ -269,6 +291,7 @@
       else if (l === "terms") (S.opts.openDoc || defaultDoc)(S.opts.termsUrl || "terms.html");
       else if (l === "privacy") (S.opts.openDoc || defaultDoc)(S.opts.privacyUrl || "privacy.html");
       else if (l === "close") hidePaywall();
+      else if (l === "appstore") location.href = APP_STORE_URL;
       else if (l === "account") S.opts.account.open();
     });
   }
@@ -286,6 +309,9 @@
   /* ---------- public API ---------- */
   const api = {
     refresh() { if (document.getElementById("wbpw")) showPaywall(lastOpt); },
+    get webBilling() { return S.mode === "web" && W.on; },
+    /* call after signing in or out, and when coming back from checkout */
+    async syncWeb() { await syncWeb(); if (S.mode === "web") emit(); return api.entitled(); },
     /* opts: { app, theme, headline, pitch, features, gate(fn), openDoc(url), termsUrl, privacyUrl, logoHTML } */
     async init(opts) {
       S.opts = opts || {}; S.app = S.opts.app; S.cfg = APPS[S.app];
@@ -301,24 +327,29 @@
       } else {
         const h = location.hostname;
         S.mode = PRODUCTION_HOSTS.some(d => h === d || h.endsWith("." + d)) ? "web" : "preview";
+        if (S.mode === "web" && S.opts.web) {
+          W.rec = lsGet(WEB_KEY);
+          (async () => { try { W.on = await S.opts.web.enabled(); } catch (e) {} await syncWeb(); emit(); })();
+        }
       }
       emit();
       return api;
     },
     get mode() { return S.mode; },
-    entitled() { return PAYWALL_OFF || S.mode === "preview" || S.life || S.own || S.all || S.sharedAll; },
+    entitled() { return PAYWALL_OFF || S.mode === "preview" || S.life || S.own || S.all || S.sharedAll || webOk(); },
     status() {
       if (S.mode === "preview") return "Preview: everything unlocked";
       if (S.life) return S.cfg.lifeName + " (owned)";
       if (S.all) return ALL.name + " (active)";
       if (S.own) return S.cfg.name + " (active)";
+      if (webOk()) return W.rec.life ? S.cfg.lifeName + " (owned)" : (S.cfg.planName || S.cfg.name) + " (active)";
       if (S.sharedAll) return ALL.name + " (from another Wisebyte app)";
       return "Not subscribed";
     },
     onChange(f) { S.listeners.push(f); },
-    async buy(key) { if (S.mode === "web") throw new Error("Please subscribe in the app from the App Store or Microsoft Store."); if (S.mode === "apple") return Apple.buy(key); if (S.mode === "microsoft") return Microsoft.buy(key); },
-    async restore() { if (S.mode === "apple") await Apple.restore(); else if (S.mode === "microsoft") await Microsoft.restore(); S.sharedAll = await readShared(); emit(); },
-    manage() { guard(() => { if (S.mode === "apple") Apple.manage(); else if (S.mode === "microsoft") Microsoft.manage(); }); },
+    async buy(key) { if (S.mode === "web") { if (!W.on) throw new Error("Please subscribe in the app from the App Store."); location.href = await S.opts.web.checkout(key === "life" ? "lifetime" : "monthly"); return new Promise(() => {}); } if (S.mode === "apple") return Apple.buy(key); if (S.mode === "microsoft") return Microsoft.buy(key); },
+    async restore() { if (S.mode === "apple") await Apple.restore(); else if (S.mode === "microsoft") await Microsoft.restore(); else await syncWeb(); S.sharedAll = await readShared(); emit(); },
+    manage() { guard(() => { if (S.mode === "apple") Apple.manage(); else if (S.mode === "microsoft") Microsoft.manage(); else if (webOk()) S.opts.web.portal(); }); },
     showPaywall, hidePaywall,
     /* call on launch: shows the paywall if the user isn't subscribed */
     require() { if (!api.entitled()) showPaywall(); else hidePaywall(); },
