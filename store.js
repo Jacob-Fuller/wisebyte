@@ -336,6 +336,8 @@
       return api;
     },
     get mode() { return S.mode; },
+    /* a plan bought on the website belongs to the account, so deleting the account ends it: "life", "monthly" or null */
+    get webPlan() { return webOk() ? (W.rec.life ? "life" : "monthly") : null; },
     entitled() { return PAYWALL_OFF || S.mode === "preview" || S.life || S.own || S.all || S.sharedAll || webOk(); },
     status() {
       if (S.mode === "preview") return "Preview: everything unlocked";

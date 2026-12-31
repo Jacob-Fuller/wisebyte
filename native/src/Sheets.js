@@ -199,9 +199,12 @@ function Body({ s }) {
     case "reset": return <Confirm danger title="Reset all progress?" action="Yes, reset everything"
       text="This deletes your streak, XP, lessons, words and achievements on this device. It can't be undone. Your subscription isn't affected."
       onConfirm={() => { E.resetProgress(); closeSheet(); toast("Progress reset"); }} />;
-    case "delete": return <Confirm danger title="Delete your account?" action="Delete my account"
-      text="This permanently deletes your Wisebyte account, its email address and all your progress, including on this device. It can't be undone. App Store purchases aren't affected: cancel a subscription in your App Store account."
-      onConfirm={() => Auth.deleteAccount().then(() => { closeSheet(); toast("Your account has been deleted"); changed(); }).catch(e => { closeSheet(); toast(e.message); })} />;
+    case "delete": { const plan = Purchases.webPlan; return <Confirm danger title="Delete your account?" action="Delete my account"
+      text={"This permanently deletes your Wisebyte account, its email address and all your progress, including on this device. It can't be undone. " + (
+        plan === "life" ? "You'll also lose Wisebyte Lifetime. You bought it at wisebyte.app, so it belongs to this account and we can't restore it."
+        : plan === "monthly" ? "Your subscription from wisebyte.app will be cancelled and will stop straight away."
+        : "App Store purchases aren't affected: cancel a subscription in your App Store account.")}
+      onConfirm={() => Auth.deleteAccount().then(() => { closeSheet(); toast("Your account has been deleted"); changed(); }).catch(e => { closeSheet(); toast(e.message); })} />; }
   }
   return null;
 }

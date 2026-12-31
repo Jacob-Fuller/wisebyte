@@ -2700,8 +2700,18 @@ const Auth = {
   recover: email => Auth.call("/recover", { body: { email } }),
   async setPassword(password) { await Auth.call("/user", { method: "PUT", body: { password }, token: await Auth.fresh() }); },
   async signOut() { try { clearTimeout(Cloud.timer); await Cloud.push(); } catch (e) {} try { const t = await Auth.fresh(); if (t) await Auth.call("/logout", { token: t }); } catch (e) {} Auth.set(null); },
-  async deleteAccount() { await Auth.call("/delete-account", { base: "/functions/v1", token: await Auth.fresh() }); Auth.set(null); },
+  async deleteAccount() { await Auth.call("/delete-account", { base: "/functions/v1", token: await Auth.fresh() }); clearTimeout(Cloud.timer); Cloud.timer = null; Auth.set(null); wipeProgress(); },
 };
+/* deleting the account also clears the progress on this device: lessons, words, streak and Scroll */
+function wipeProgress() {
+  $("#scrollHost").innerHTML = "";   // closes Scroll first, so it can't write its old state back
+  const Pr = nativePlugin("Preferences");
+  for (const k of ["wbs-day", "wbs-kept", "wbs-seen", "wbs-total", "wbs-welcomed"]) {
+    try { localStorage.removeItem(k); } catch (e) {}
+    try { if (Pr) Pr.remove({ key: k }).catch(() => {}); } catch (e) {}
+  }
+  store.profiles.adult = state = freshProfile(); save();
+}
 /* Progress backup: one row per account in the `progress` table (row-level security limits each
    user to their own row). Merging only ever adds progress: maps are combined, numbers take the
    higher value, flags stay set once set, lists are joined. So a new phone never wipes the cloud,
@@ -2764,6 +2774,7 @@ const Cloud = {
     Cloud.busy = true;
     try {
       const rows = await Cloud.req("GET", "?select=data&user_id=eq." + encodeURIComponent(u.id));
+      if (!Auth.user() || Auth.user().id !== u.id) return;   // signed out or deleted while this was loading
       const d = rows && rows[0] && rows[0].data;
       if (d && d.profile) {
         const merged = mergeProfile(mergeVal(state, mergeProfile(d.profile)));
@@ -2820,8 +2831,12 @@ function authSheet(mode, note, isErr) {
   const f = $("#sheet input"); if (f) setTimeout(() => f.focus(), 60);
 }
 function authDeleteSheet() {
+  const plan = WBStore.webPlan, pay = plan === "life" ? "You'll also lose Wisebyte Lifetime. You bought it at wisebyte.app, so it belongs to this account and we can't restore it."
+    : plan === "monthly" ? "Your subscription from wisebyte.app will be cancelled and will stop straight away."
+    : "App Store purchases aren't affected: cancel a subscription in your App Store account.";
   openSheet(`<section class="stack" style="text-align:center"><h2>Delete your account?</h2>
-    <p class="muted">This permanently deletes your Wisebyte account, its email address and your backed-up progress. It can't be undone. Your progress on this device stays, and your subscription isn't affected (cancel it in your App Store account if you want to).</p>
+    <p class="muted">This permanently deletes your Wisebyte account, its email address and all your progress, including on this device. It can't be undone.</p>
+    <p${plan ? ' style="color:var(--ink)"' : ' class="muted"'}>${pay}</p>
     <button class="btn danger block" data-act="auth-delete-confirm">Delete my account</button><button class="btn ghost block" data-act="sheet-close">Cancel</button></section>`);
 }
 async function authSubmit(form) {

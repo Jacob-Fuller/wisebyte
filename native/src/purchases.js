@@ -90,6 +90,8 @@ const api = {
   entitled() { return TESTER || S.mode === "preview" || S.life || S.own || webOk(); },
   /* true when the only plan is one bought on the website */
   get web() { return !S.life && !S.own && webOk(); },
+  /* bought at wisebyte.app, so it ends if the account is deleted: "life", "monthly" or null */
+  get webPlan() { return webOk() ? (web.life ? "life" : "monthly") : null; },
   status() {
     if (TESTER) return "Tester build: everything unlocked";
     if (S.mode === "preview") return "Preview: everything unlocked";
