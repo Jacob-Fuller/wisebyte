@@ -72,7 +72,7 @@ function AchSheet({ id }) {
 function AboutSheet() {
   return (
     <>
-      <SectionHead title="About Wisebyte" right="v1.0.0" />
+      <SectionHead title="About Wisebyte" right="v1.0.1" />
       <Text style={T.muted}>Bite-sized lessons in knowledge, words, life skills, ideas and thinking, for curious Australians.</Text>
       <View style={{ gap: 6 }}>
         <SetRow title="Restore purchases" sub="Already subscribed on this account?" onPress={() => Purchases.restore().then(() => toast(Purchases.entitled() ? "Subscription restored" : "No active subscription found"))} />

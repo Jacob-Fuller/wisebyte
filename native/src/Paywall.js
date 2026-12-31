@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, Text, ScrollView, Modal } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, ScrollView, Modal, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ui, changed, openSheet } from "./bus";
 import { Auth } from "./auth";
@@ -35,13 +35,20 @@ export default function Paywall() {
   const P = Purchases, cfg = P.cfg;
   const tr = P.trial(pick);
   const preview = P.mode === "preview";
-  const buyLabel = preview ? "Available in the app store version" : pick === "life" ? `Buy ${cfg.lifeName} for ${P.price("life")}` : tr ? `Start ${tr} free, then ${P.price("own")} a month` : `Subscribe for ${P.price("own")} a month`;
+  const monthly = P.monthly && !P.lifetime;
+  useEffect(() => { if (pw) { setPick(monthly ? "life" : "own"); setMsg(""); } }, [!!pw]);
+  const buyLabel = preview ? "Available in the app store version" : monthly && pick === "own" ? "Manage subscription" : pick === "life" ? `Buy ${cfg.lifeName} for ${P.price("life")}` : tr ? `Start ${tr} free, then ${P.price("own")} a month` : `Subscribe for ${P.price("own")} a month`;
   const close = () => { ui.paywall = null; setMsg(""); changed(); };
   async function buy() {
     if (preview) return close();
     setMsg("");
-    try { await P.buy(pick); } catch (e) { setMsg(e.message || "Something went wrong. You haven't been charged."); return; }
+    if (monthly && pick === "own") return P.manage();
+    let r;
+    try { r = await P.buy(pick); } catch (e) { setMsg(e.message || "Something went wrong. You haven't been charged."); return; }
+    if (r !== "ok") return;
     if (P.entitled()) close();
+    /* Apple doesn't stop the monthly plan when Lifetime is bought */
+    if (monthly && pick === "life") setTimeout(() => Alert.alert("Cancel your monthly plan", "Wisebyte Lifetime is yours. Your monthly plan keeps renewing until you cancel it.", [{ text: "Later", style: "cancel" }, { text: "Cancel monthly plan", onPress: () => P.manage() }]), 900);
   }
   async function restore() {
     setMsg("Checking…");
@@ -64,9 +71,10 @@ export default function Paywall() {
               </View>))}
           </View>
           <View style={{ gap: 10 }}>
-            <Plan on={pick === "own"} title={cfg.planName} sub="Every lesson and feature" price={P.price("own")} per="per month" onPress={() => setPick("own")} />
+            <Plan on={pick === "own"} title={cfg.planName} sub={monthly ? "Your current plan" : "Every lesson and feature"} price={P.price("own")} per="per month" onPress={() => setPick("own")} />
             <Plan on={pick === "life"} title={cfg.lifeName} sub="Pay once, keep it forever" price={P.price("life")} per="one time" onPress={() => setPick("life")} />
           </View>
+          {monthly && pick === "life" ? <Text style={{ fontFamily: F.body6, fontSize: 14, lineHeight: 20, color: C.spark, textAlign: "center" }}>Lifetime doesn't cancel your monthly plan. Cancel it after you buy, or you'll keep being charged.</Text> : null}
           <Tap onPress={buy} disabled={P.busy} style={{ padding: 16, borderRadius: 16, backgroundColor: C.accent, opacity: P.busy ? 0.5 : 1 }}>
             <Text style={{ fontFamily: F.body7, fontSize: 17, color: C.accentInk, textAlign: "center" }}>{P.busy ? "Please wait…" : buyLabel}</Text>
           </Tap>

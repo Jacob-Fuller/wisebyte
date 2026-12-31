@@ -44,7 +44,7 @@ function period(unit, n) {
 }
 /* show the paywall whenever there's no access (and hide it once there is) */
 function sync() {
-  if (api.entitled()) { if (ui.paywall) ui.paywall = null; }
+  if (api.entitled()) { if (ui.paywall && !ui.paywall.dismissable) ui.paywall = null; }
   else if (!ui.paywall) ui.paywall = { dismissable: false };
   changed();
 }
@@ -53,6 +53,8 @@ const api = {
   cfg: CFG,
   get mode() { return S.mode; },
   get busy() { return S.busy; },
+  get monthly() { return S.own; },
+  get lifetime() { return S.life; },
   async init() {
     recall();
     if (!WbStore) { sync(); return; }
@@ -79,6 +81,7 @@ const api = {
       if (r === "unverified") throw new Error("The purchase couldn't be verified. You haven't been charged.");
       if (r === "pending") throw new Error("Your purchase is waiting for approval. It will unlock once it's approved.");
       await refresh();
+      return r;
     } catch (e) {
       throw new Error(e && e.message && !/^Error/.test(e.message) ? e.message : "The purchase didn't go through. You haven't been charged.");
     } finally { S.busy = false; changed(); }

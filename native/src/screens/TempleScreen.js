@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text } from "react-native";
 import * as E from "../engine";
-import { goTab, ui } from "../bus";
+import { goTab, ui, toast } from "../bus";
 import { Auth } from "../auth";
 import { C, F, PC } from "../theme";
 import { Icon, Logo } from "../components/Icon";
@@ -17,10 +17,10 @@ export function Header() {
         <Text style={{ fontFamily: F.display, fontSize: 26, color: C.ink }}>Wisebyte</Text>
       </View>
       <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 6, paddingHorizontal: 9, borderRadius: 999, backgroundColor: C.sparkSoft }} accessibilityLabel="Day streak">
+        <Tap onPress={() => toast("Finish a lesson and the daily word each day to build your streak")} style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 6, paddingHorizontal: 9, borderRadius: 999, backgroundColor: C.sparkSoft }} hitSlop={8} accessibilityLabel={`Day streak ${E.liveStreak()}`}>
           <Icon name="flame" size={15} color={C.spark} />
           <Text style={{ fontFamily: F.mono7, fontSize: 13, color: C.spark }}>{E.liveStreak()}</Text>
-        </View>
+        </Tap>
         <AccountButton />
       </View>
     </View>

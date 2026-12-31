@@ -1,18 +1,21 @@
 import React from "react";
 import { View, Text } from "react-native";
 import * as Speech from "expo-speech";
+import { setAudioModeAsync } from "expo-audio";
 import * as E from "../engine";
 import { C, F } from "../theme";
 import { Icon } from "./Icon";
 import { Tap, Pips } from "./ui";
 
-export function speak(w) {
+/* a tapped word plays even with the iPhone on silent; one read out by itself respects the silent switch */
+export async function speak(w, auto) {
   try {
+    await setAudioModeAsync(auto === true ? { playsInSilentMode: false, interruptionMode: "mixWithOthers" } : { playsInSilentMode: true, interruptionMode: "duckOthers" }).catch(() => {});
     Speech.stop();
     Speech.speak(w, { language: "en-AU", rate: 0.9 });
   } catch (e) {}
 }
-E.hooksPlayer.speak = speak;
+E.hooksPlayer.speak = w => speak(w, true);
 
 export function SpeakBtn({ w, size = 44 }) {
   return (

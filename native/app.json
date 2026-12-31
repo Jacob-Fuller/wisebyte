@@ -2,7 +2,7 @@
   "expo": {
     "name": "Wisebyte",
     "slug": "wisebyte",
-    "version": "1.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -14,10 +14,7 @@
       "supportsTablet": false,
       "infoPlist": {
         "CFBundleDisplayName": "Wisebyte",
-        "ITSAppUsesNonExemptEncryption": false,
-        "UIBackgroundModes": [
-          "audio"
-        ]
+        "ITSAppUsesNonExemptEncryption": false
       },
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [

@@ -126,7 +126,7 @@ export default function AccountScreen() {
       <Panel>
         <SectionHead title="Settings" />
         <View style={{ gap: 6 }}>
-          <SetRow title="Subscription" sub={Purchases.status()} val="Plans" onPress={() => Purchases.showPaywall({ dismissable: true })} />
+          <SetRow title="Subscription" sub={Purchases.status()} val={Purchases.lifetime ? (Purchases.monthly ? "Manage" : null) : "Plans"} onPress={() => Purchases.lifetime ? Purchases.monthly && Purchases.manage() : Purchases.showPaywall({ dismissable: true })} />
           <SetRow title="Daily lesson hint" sub="A short hint about today's lesson" val={E.state.notify.on ? "On" : "Off"} onPress={() => Notify.setEnabled(!E.state.notify.on)} />
           {E.state.notify.on ? <SetRow title="Time" val={Notify.fmtTime(E.state.notify.time)} onPress={() => openSheet("notifytime")} /> : null}
           <SetRow title="About, privacy and terms" sub="Disclaimers, contact and support" chev onPress={() => openSheet("about")} />
