@@ -60,7 +60,7 @@ workflows:
         - pattern: 'testflight-*'
           include: true
     integrations:
-      app_store_connect: Wisebyte ASC
+      app_store_connect: Wisebyte Admin
     environment:
       vars:
         APP_STORE_APPLE_ID: "6818404230"
