@@ -2107,12 +2107,15 @@ function startPractice(kind) {
   start({ mode: "practice", total: list.length, steps: [...wordSteps(list, kinds), { t: "summary" }] });
 }
 function startTrial() {
-  const world = buildGK().slice(0, 5).map(st => ({ ...st, part: "The world" }));
-  const learnedL = lessons().filter(l => state.lessons[l.id]), mineW = Object.keys(state.words).map(entry).filter(Boolean);
-  const lq = shuffle(learnedL.length ? learnedL : lessons().filter(l => l.level === "beginner")).slice(0, mineW.length ? 3 : 5).map(l => ({ t: "q", q: qLesson(l, rand(l.quiz.length), `From <b>${esc(l.title)}</b>`) }));
-  const wq = wordSteps(shuffle(mineW.length >= 3 ? mineW : allWords()).slice(0, 5 - lq.length), ["fit"]);
-  const mine = lq.concat(wq).map(st => ({ ...st, part: "Your learning" }));
-  const steps = []; for (let i = 0; i < 5; i++) { if (world[i]) steps.push(world[i]); if (mine[i]) steps.push(mine[i]); }
+  /* half general knowledge, half your own: only lessons you've done and words you've saved. Too few of those yet, and general knowledge fills the gap. */
+  const gk = buildGK().map(st => ({ ...st, part: "The world" }));
+  const done = shuffle(lessons().filter(l => state.lessons[l.id])), mineW = shuffle(Object.keys(state.words).map(entry).filter(Boolean));
+  const asked = done.map(l => shuffle(l.quiz.map((_, qi) => ({ t: "q", q: qLesson(l, qi, `From <b>${esc(l.title)}</b>`) })))), lq = [];
+  for (let r = 0; r < 5; r++) for (const qs of asked) if (qs[r]) lq.push(qs[r]);   // one from each lesson before a second from any
+  const fromWords = wordSteps(mineW.slice(0, Math.max(5 - lq.length, 2)), ["fit"]);
+  const mine = [...lq.slice(0, 5 - fromWords.length), ...fromWords].slice(0, 5).map(st => ({ ...st, part: "Your learning" }));
+  const world = gk.slice(0, 10 - mine.length), steps = [];
+  for (let i = 0; i < 10; i++) { if (world[i]) steps.push(world[i]); if (mine[i]) steps.push(mine[i]); }
   start({ mode: "quiz", trial: true, total: steps.length, steps: [...steps.map((st, i, a) => ({ ...st, head: `The Daily Trial · ${st.part} · ${i + 1} of ${a.length}` })), { t: "summary" }] });
 }
 function startChallenge(id, opt) {
