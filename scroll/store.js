@@ -47,7 +47,7 @@
      App Store or Microsoft Store app) can't unlock anything and is asked to
      get the app from a store. Everywhere else (the Claude preview, localhost)
      runs in preview mode with everything unlocked. Example: ["wisebyte.app"] */
-  const PRODUCTION_HOSTS = [];  /* TEMPORARILY UNLOCKED for review. Before release set to ["jacob-fuller.github.io"] */
+  const PRODUCTION_HOSTS = ["wisebyte.app", "jacob-fuller.github.io"];  /* in a plain browser, Scroll is part of Wisebyte: go to its page */
   /* PAYWALL SWITCH: true = everything unlocked, no paywall anywhere (testing).
      Set back to false before release to turn subscriptions on again. */
   const PAYWALL_OFF = true;
@@ -286,6 +286,7 @@
       } else {
         const h = location.hostname;
         S.mode = PRODUCTION_HOSTS.some(d => h === d || h.endsWith("." + d)) ? "web" : "preview";
+        if (S.mode === "web") { location.replace("../"); return api; }
       }
       emit();
       return api;
