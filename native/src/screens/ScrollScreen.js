@@ -1,6 +1,6 @@
 /* Wisebyte Scroll: an endless feed of small, true ideas (embedded as its own tab) */
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { View, Text, FlatList, Share, Modal, ScrollView, Linking } from "react-native";
+import { View, Text, FlatList, Share, Modal, ScrollView, Linking, AppState } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SCROLL from "../data/scroll.json";
@@ -22,6 +22,8 @@ const POINTS = E.lessons().flatMap(l => { const cc = E.catOf(l), p = E.isPractic
 const ALL = POOL.concat(POINTS);
 const BY_ID = Object.fromEntries(ALL.map(x => [x.id, x]));
 const BY_P = {}; ALL.forEach(x => (BY_P[x.deck || x.p] = BY_P[x.deck || x.p] || []).push(x));
+/* cards that tell the same fact in two formats: seeing one counts as seeing both */
+const TWIN = {}; [["k259", "m138"], ["k133", "c134"], ["k204", "m140"], ["k245", "m130"], ["k391", "m99"], ["k1081", "m28"]].forEach(([a, b]) => { TWIN[a] = b; TWIN[b] = a; });
 const colorOf = x => x.c || (CATS[x.cat] || { c: C.accent }).c;
 /* a teaching point drops out of Scroll once its lesson is covered (read, or heard on audio) */
 const usable = x => x.type !== "point" || !E.isCovered(x.lesson);
@@ -30,24 +32,33 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 const BODY = "#A59D91", MUTED = C.muted, BRONZE = C.accent;
 
 /* feed state lives at module level so it survives tab switches, like the web iframe did */
-const S = { day: null, kept: [], seen: new Set(), total: 0, filter: "all", decks: {}, lastCat: null, lastP: null, onScreen: new Set(), list: [], uid: 0, loaded: false };
+const S = { day: null, kept: [], seen: new Set(), total: 0, filter: "all", decks: {}, lastCat: null, lastP: null, onScreen: new Set(), list: [], uid: 0, loaded: false, counted: new Set(), pending: new Set() };
 function persist(k, v) { Store.set(k, v); if (k !== "wbs-day" && k !== "wbs-welcomed") Cloud.schedule(); }
 function loadState() {
   S.day = Store.get("wbs-day", { d: dateKey(), n: 0 });
   S.kept = Store.get("wbs-kept", []).filter(id => BY_ID[id]);
-  S.seen = new Set(Store.get("wbs-seen", []).filter(id => BY_ID[id]));
+  S.seen = new Set([...Store.get("wbs-seen", []).filter(id => BY_ID[id]), ...S.pending]);
   S.total = Store.get("wbs-total", 0);
   rollDay();
 }
 function rollDay() { const k = dateKey(); if (!S.day || S.day.d !== k) { S.day = { d: k, n: 0 }; persist("wbs-day", S.day); } }
-function markRead(id) {
+function markRead() {
   rollDay(); S.day.n++; S.total++; persist("wbs-day", S.day); persist("wbs-total", S.total);
-  if (!S.seen.has(id)) { S.seen.add(id); persist("wbs-seen", [...S.seen]); }
 }
+/* every card that has been on screen is remembered, however fast it went past, so it doesn't come back */
+let seenTimer = null;
+function saveSeen() { clearTimeout(seenTimer); seenTimer = null; if (!S.pending.size) return; S.pending.clear(); persist("wbs-seen", [...S.seen]); }
+function markSeen(id) {
+  for (const k of [id, TWIN[id]]) if (k && !S.seen.has(k)) { S.seen.add(k); S.pending.add(k); }
+  if (S.pending.size && !seenTimer) seenTimer = setTimeout(saveSeen, 800);
+}
+AppState.addEventListener("change", s => { if (s !== "active") saveSeen(); });
+const isFresh = x => usable(x) && !S.seen.has(x.id) && !S.onScreen.has(x.id) && !S.onScreen.has(TWIN[x.id]);
+const hasFresh = p => !!BY_P[p] && BY_P[p].some(isFresh);
 function refill(p) {
   const src = BY_P[p].filter(usable);
   if (!src.length) { S.decks[p] = []; return; }
-  let fresh = src.filter(x => !S.seen.has(x.id) && !S.onScreen.has(x.id));
+  let fresh = src.filter(isFresh);
   if (!fresh.length) {
     src.forEach(x => S.seen.delete(x.id)); persist("wbs-seen", [...S.seen]);
     fresh = src.filter(x => !S.onScreen.has(x.id)); if (!fresh.length) fresh = src.slice();
@@ -61,14 +72,19 @@ function pickPillar() {
   let p = roll(); if (p === S.lastP && p !== "k") p = roll(); return p;
 }
 function draw() {
-  const pp = pickPillar();
+  let pp = pickPillar();
+  /* a pillar with nothing new left steps aside until every pillar has been read */
+  const left = q => hasFresh(q) || hasFresh(q + "L");
+  if (S.filter === "all" && !left(pp)) { const o = shuffle(Object.keys(WEIGHTS).filter(left)); if (o.length) pp = o[0]; }
   /* Knowledge and Practical cards are half lesson teaching points, half stand-alone facts and skills */
   let p = BY_P[pp + "L"] && Math.random() < 0.5 ? pp + "L" : pp;
+  const other = p === pp ? pp + "L" : pp;
+  if (!hasFresh(p) && hasFresh(other)) p = other;
   if (!S.decks[p] || !S.decks[p].length) refill(p);
   if (!S.decks[p].length && p !== pp) { p = pp; if (!S.decks[p] || !S.decks[p].length) refill(p); }
   const d = S.decks[p];
   /* teaching points of a lesson covered since this deck was dealt are dropped */
-  for (let i = d.length - 1; i >= 0; i--) if (!usable(d[i])) d.splice(i, 1);
+  if (d.some(isFresh)) for (let i = d.length - 1; i >= 0; i--) if (!isFresh(d[i])) d.splice(i, 1);
   if (!d.length) { refill(p); if (!S.decks[p].length) { p = pp; refill(p); } return drawFrom(p, pp); }
   return drawFrom(p, pp);
 }
@@ -81,6 +97,9 @@ function append(n) { for (let i = 0; i < n; i++) { const x = draw(); S.onScreen.
 function reset() {
   S.list = []; S.onScreen.clear(); S.decks = {}; S.lastCat = null; S.lastP = null;
   if (!Store.get("wbs-welcomed", false) && S.filter === "all") S.list.push({ key: "welcome", welcome: true });
+  /* after a relaunch, carry on from the card you were on */
+  const at = !S.loaded && S.filter === "all" && BY_ID[Store.get("wbs-at", null)];
+  if (at) { S.onScreen.add(at.id); S.list.push({ key: "c" + (S.uid++), x: at }); }
   append(10);
 }
 
@@ -207,7 +226,7 @@ function ScrollSheet({ view, setView, refresh, onKeep }) {
       </Group>
       <GroupTitle t="Your data" />
       <Group>
-        {confirmRow("history", "Reset reading history", "Clears what you’ve read and your counts", () => { S.seen = new Set(); S.day = { d: dateKey(), n: 0 }; S.total = 0; persist("wbs-seen", []); persist("wbs-day", S.day); persist("wbs-total", 0); persist("wbs-welcomed", false); toast("Reading history cleared"); })}
+        {confirmRow("history", "Reset reading history", "Clears what you’ve read and your counts", () => { S.seen = new Set(); S.pending.clear(); S.day = { d: dateKey(), n: 0 }; S.total = 0; persist("wbs-seen", []); persist("wbs-day", S.day); persist("wbs-total", 0); persist("wbs-welcomed", false); toast("Reading history cleared"); })}
         {confirmRow("kept", "Clear kept cards", null, () => { S.kept = []; persist("wbs-kept", []); toast("Kept cards cleared"); })}
       </Group>
       <Text style={{ fontFamily: F.body, fontSize: 13, lineHeight: 21, color: MUTED, textAlign: "center", marginTop: 8 }}>Wisebyte Scroll</Text>
@@ -227,7 +246,7 @@ function ScrollSheet({ view, setView, refresh, onKeep }) {
   );
 }
 
-export default function ScrollScreen() {
+export default React.memo(function ScrollScreen({ active = true }) {
   const insets = useSafeAreaInsets();
   const [, setV] = useState(0);
   const refresh = useCallback(() => setV(v => v + 1), []);
@@ -239,22 +258,28 @@ export default function ScrollScreen() {
     return () => { scrollHooks.reload = null; };
   }, []);
   /* a card counts as read once it has stayed mostly on screen for 1.5 seconds */
-  const timers = useRef({}), counted = useRef(new Set());
-  const onViewable = useRef(({ viewableItems }) => {
-    const vis = new Set(viewableItems.map(v => v.key));
-    for (const k of Object.keys(timers.current)) if (!vis.has(k)) { clearTimeout(timers.current[k]); delete timers.current[k]; }
-    for (const v of viewableItems) {
-      const it = v.item; if (!it.x || counted.current.has(it.key) || timers.current[it.key]) continue;
-      timers.current[it.key] = setTimeout(() => { delete timers.current[it.key]; counted.current.add(it.key); markRead(it.x.id); refresh(); }, 1500);
+  const timers = useRef({}), shown = useRef([[], []]), live = useRef(active); live.current = active;
+  const watch = useCallback(() => {
+    const items = new Map(); if (live.current) for (const v of shown.current.flat()) if (v.item.x) items.set(v.key, v);
+    for (const k of Object.keys(timers.current)) if (!items.has(k)) { clearTimeout(timers.current[k]); delete timers.current[k]; }
+    let top = null;
+    for (const v of items.values()) {
+      const it = v.item; markSeen(it.x.id); if (!top || v.index < top.index) top = v;
+      if (S.counted.has(it.key) || timers.current[it.key]) continue;
+      timers.current[it.key] = setTimeout(() => { delete timers.current[it.key]; S.counted.add(it.key); markRead(); refresh(); }, 1500);
     }
-  }).current;
+    if (top && S.filter === "all" && Store.get("wbs-at", null) !== top.item.x.id) Store.set("wbs-at", top.item.x.id);
+  }, []);
+  useEffect(() => { watch(); if (!active) saveSeen(); }, [active]);
+  /* two rules, because a tall card may never fit on screen: most of the card is showing, or it fills half the screen */
+  const pairs = useRef([{ itemVisiblePercentThreshold: 60 }, { viewAreaCoveragePercentThreshold: 50 }].map((viewabilityConfig, i) => ({ viewabilityConfig, onViewableItemsChanged: ({ viewableItems }) => { shown.current[i] = viewableItems; watch(); } }))).current;
   const keep = (id, forceOff) => {
     const on = forceOff ? false : !S.kept.includes(id);
     S.kept = on ? [id, ...S.kept.filter(k => k !== id)] : S.kept.filter(k => k !== id); persist("wbs-kept", S.kept);
     if (!forceOff) toast(on ? "Kept" : "Removed from kept");
     refresh();
   };
-  const setFilter = k => { if (k === S.filter) return; S.filter = k; reset(); counted.current.clear(); refresh(); listRef.current && listRef.current.scrollToOffset({ offset: 0, animated: false }); };
+  const setFilter = k => { if (k === S.filter) return; S.filter = k; reset(); S.counted.clear(); refresh(); listRef.current && listRef.current.scrollToOffset({ offset: 0, animated: false }); };
   const stat = (b, label, onPress) => (
     <Tap onPress={onPress} disabled={!onPress} style={{ minHeight: 36, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: C.line, borderRadius: 999, backgroundColor: C.surface }}>
       <Text style={{ fontFamily: F.body6, fontSize: 12.5, color: C.ink }}>{b}</Text><Text style={{ fontFamily: F.body, fontSize: 12.5, color: BODY }}>{label}</Text>
@@ -288,9 +313,9 @@ export default function ScrollScreen() {
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 16 }}
         renderItem={({ item }) => item.welcome ? <Welcome onOk={() => { persist("wbs-welcomed", true); S.list = S.list.filter(x => !x.welcome); refresh(); }} /> : <Card x={item.x} onKeep={keep} />}
         onEndReached={() => { append(8); refresh(); }} onEndReachedThreshold={2.5}
-        onViewableItemsChanged={onViewable} viewabilityConfig={{ itemVisiblePercentThreshold: 70 }}
+        viewabilityConfigCallbackPairs={pairs} scrollsToTop={active}
         initialNumToRender={6} windowSize={9} />
       <ScrollSheet view={view} setView={setView} refresh={refresh} onKeep={keep} />
     </View>
   );
-}
+}, (a, b) => !a.active && !b.active);

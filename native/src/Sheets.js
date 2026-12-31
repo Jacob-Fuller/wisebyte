@@ -103,6 +103,7 @@ function Confirm({ title, text, action, danger, onConfirm }) {
 
 /* ---------- account forms ---------- */
 let authEmail = "";
+let resetOk = "";   /* email whose reset code was already accepted, so a rejected password can be retried without a new code */
 function Field({ label, ...p }) {
   return (
     <View style={{ gap: 5 }}>
@@ -120,7 +121,7 @@ function AuthSheet({ mode, note, isErr }) {
   const go = (m, n, err) => openSheet("auth", { mode: m, note: n, isErr: err });
   const fail = m => go(mode, m, true);
   const done = msg => { closeSheet(); toast(msg); changed(); Cloud.sync(); };
-  const has = { email: ["signup", "signin", "forgot"].includes(mode), pw: ["signup", "signin", "reset", "change"].includes(mode), confirm: ["signup", "reset", "change"].includes(mode), code: ["verify", "reset"].includes(mode) };
+  const has = { email: ["signup", "signin", "forgot"].includes(mode), pw: ["signup", "signin", "reset", "change"].includes(mode), confirm: ["signup", "reset", "change"].includes(mode), code: mode === "verify" || (mode === "reset" && resetOk !== authEmail) };
   async function submit() {
     if (has.email) { authEmail = email.trim().toLowerCase(); if (!validEmail(authEmail)) return fail("Please enter a valid email address."); }
     if (has.confirm) { const bad = passProblem(pw); if (bad) return fail(bad); if (pw !== pw2) return fail("The passwords don't match."); }
@@ -131,8 +132,8 @@ function AuthSheet({ mode, note, isErr }) {
       if (mode === "signup") { const r = await Auth.signUp(authEmail, pw); if (r.signedIn) return done("Account created. You're signed in."); return go("verify"); }
       if (mode === "verify") { await Auth.verify(authEmail, code.trim(), "email"); return done("Email confirmed. You're signed in."); }
       if (mode === "signin") { await Auth.signIn(authEmail, pw); return done("Signed in"); }
-      if (mode === "forgot") { await Auth.recover(authEmail); return go("reset"); }
-      if (mode === "reset") { await Auth.verify(authEmail, code.trim(), "recovery"); await Auth.setPassword(pw); return done("Password changed. You're signed in."); }
+      if (mode === "forgot") { resetOk = ""; await Auth.recover(authEmail); return go("reset"); }
+      if (mode === "reset") { if (resetOk !== authEmail) { await Auth.verify(authEmail, code.trim(), "recovery"); resetOk = authEmail; } await Auth.setPassword(pw); resetOk = ""; return done("Password changed. You're signed in."); }
       if (mode === "change") { await Auth.setPassword(pw); return done("Password changed"); }
     } catch (e) {
       setBusy(false);
@@ -149,7 +150,7 @@ function AuthSheet({ mode, note, isErr }) {
       {note ? <Text style={{ fontFamily: F.body, fontSize: 14, color: isErr ? C.bad : C.good }}>{note}</Text> : null}
       {mode === "verify" ? <Text style={T.muted}>We sent a code to <Text style={{ fontFamily: F.body7, color: C.ink }}>{authEmail}</Text>. Enter it below. It can take a minute to arrive, so check your junk folder too.</Text> : null}
       {mode === "forgot" ? <Text style={T.muted}>Enter your email and we'll send you a code to set a new password.</Text> : null}
-      {mode === "reset" ? <Text style={T.muted}>If there's an account for <Text style={{ fontFamily: F.body7, color: C.ink }}>{authEmail}</Text>, we've sent it a code.</Text> : null}
+      {mode === "reset" && has.code ? <Text style={T.muted}>If there's an account for <Text style={{ fontFamily: F.body7, color: C.ink }}>{authEmail}</Text>, we've sent it a code. No email after a minute? Check your junk folder and that this is the email you signed up with.</Text> : null}
       {has.email ? <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" autoComplete="email" /> : null}
       {has.code ? <Field label="6-digit code" code value={code} onChangeText={setCode} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={10} /> : null}
       {has.pw ? <Field label={mode === "reset" || mode === "change" ? "New password" : "Password"} value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none"
@@ -159,6 +160,8 @@ function AuthSheet({ mode, note, isErr }) {
       <Btn block disabled={busy} title={busy ? "Please wait…" : action} onPress={submit} />
       {mode === "signup" ? link("Already have an account? Sign in", () => go("signin")) : null}
       {mode === "verify" ? link("Send a new code", () => Auth.resend(authEmail).then(() => go("verify", "New code sent.")).catch(e => go("verify", e.message, true))) : null}
+      {mode === "reset" && has.code ? [link("Send a new code", () => Auth.recover(authEmail).then(() => go("reset", "If there's an account for this email, a new code is on its way.")).catch(e => go("reset", e.message, true))),
+        link("Use a different email", () => go("forgot")), link("No account yet? Create one", () => go("signup"))] : null}
       {mode === "signin" ? [link("Forgot your password?", () => go("forgot")), link("New here? Create an account", () => go("signup"))] : null}
     </View>
   );

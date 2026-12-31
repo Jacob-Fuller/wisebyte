@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, Modal } from "react-native";
+import { View, Text, ScrollView, Modal, StyleSheet, AppState } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import * as Store from "./storage";
 import * as E from "./engine";
-import { ui, subscribe, goTab } from "./bus";
+import { ui, subscribe, goTab, changed } from "./bus";
 import { Auth } from "./auth";
 import Purchases from "./purchases";
 import * as Notify from "./notify";
@@ -97,11 +97,20 @@ function Toast() {
 function Root() {
   const [, setV] = useState(0);
   useEffect(() => subscribe(v => setV(v)), []);
+  /* reopened from the background: redraw, so a new day shows a new temple */
+  useEffect(() => { const s = AppState.addEventListener("change", st => { if (st === "active") changed(); }); return () => s.remove(); }, []);
   const playing = !!E.player.P;
+  /* once opened, Scroll stays loaded behind the other tabs so you come back to the same card */
+  const onScroll = ui.tab === "scroll", scrollOpened = useRef(false);
+  if (onScroll) scrollOpened.current = true;
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar style="light" />
-      <View style={{ flex: 1 }}>{ui.tab === "scroll" ? <ScrollScreen /> : <Screen />}</View>
+      <View style={{ flex: 1 }}>
+        {onScroll ? null : <Screen />}
+        {scrollOpened.current ? <View style={[StyleSheet.absoluteFill, onScroll ? null : { opacity: 0, zIndex: -1 }]} pointerEvents={onScroll ? "auto" : "none"}
+          accessibilityElementsHidden={!onScroll} importantForAccessibility={onScroll ? "auto" : "no-hide-descendants"}><ScrollScreen active={onScroll} /></View> : null}
+      </View>
       <TabBar />
       <Sheets host="root" />
       <Modal visible={playing} animationType="slide" presentationStyle="fullScreen" onRequestClose={E.closePlayer}>
