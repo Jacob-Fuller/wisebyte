@@ -62,9 +62,6 @@ workflows:
     integrations:
       app_store_connect: Wisebyte ASC
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: au.wisebyte.wisebyte
       vars:
         APP_STORE_APPLE_ID: "6818404230"
       node: 22
@@ -88,24 +85,49 @@ workflows:
           # reminders are local notifications only, so no push entitlement (the App Store profile has none)
           for f in ios/*/*.entitlements; do /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$f" 2>/dev/null || true; done
           cd ios && pod install
-      - name: Apply signing profiles
-        script: xcode-project use-profiles --project native/ios/*.xcodeproj
+          # current Xcode refuses pods that ask for iOS versions older than 15
+          perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = (\d+)(\.\d+)?;/$1 < 15 ? "IPHONEOS_DEPLOYMENT_TARGET = 15.1;" : $&/e' Pods/Pods.xcodeproj/project.pbxproj
       - name: Set build number
         script: |
           LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
           cd native/ios && agvtool new-version -all $((LATEST + 1))
+      # Signed by Apple's cloud-managed distribution certificate through the App Store Connect key,
+      # so this app doesn't depend on (or use up) one of the account's limited certificates.
       - name: Build the app
         script: |
-          xcode-project build-ipa \
-            --workspace native/ios/Wisebyte.xcworkspace \
-            --scheme Wisebyte || {
-              echo "---- xcodebuild errors ----"
-              grep -hE "error:|error -|\*\* ARCHIVE FAILED|The following build commands failed" -A3 /tmp/xcodebuild_logs/*.log | head -150
+          cd native/ios
+          xcodebuild -workspace Wisebyte.xcworkspace -scheme Wisebyte -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath /tmp/Wisebyte.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEVELOPMENT_TEAM=S2G6YDJ2SY > /tmp/archive.log 2>&1 || {
+              grep -hE "error:|\*\* ARCHIVE FAILED" -A3 /tmp/archive.log | head -120
               exit 1
             }
+          echo "archived"
+      - name: Sign and export
+        script: |
+          set -e
+          KEY=/tmp/AuthKey_wisebyte.p8
+          (umask 077; printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$KEY")
+          trap 'rm -f "$KEY"' EXIT
+          cat > /tmp/export.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>S2G6YDJ2SY</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath /tmp/Wisebyte.xcarchive -exportPath "$CM_BUILD_DIR/build/ios/ipa" \
+            -exportOptionsPlist /tmp/export.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$APP_STORE_CONNECT_KEY_IDENTIFIER" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+          ls -la "$CM_BUILD_DIR/build/ios/ipa"
     artifacts:
       - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
+      - /tmp/archive.log
     publishing:
       app_store_connect:
         auth: integration
