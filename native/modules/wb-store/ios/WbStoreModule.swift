@@ -66,6 +66,17 @@ public class WbStoreModule: Module {
       return ids
     }
 
+    // Products Apple has refunded or taken back. Only a confirmed refund counts: "not found" can just mean offline.
+    AsyncFunction("revoked") { (ids: [String]) async -> [String] in
+      var out: [String] = []
+      for id in ids {
+        if let result = await Transaction.latest(for: id), case .verified(let t) = result, t.revocationDate != nil {
+          out.append(id)
+        }
+      }
+      return out
+    }
+
     AsyncFunction("buy") { (id: String) async throws -> String in
       guard let product = try await Product.products(for: [id]).first else {
         throw ProductNotFoundException()

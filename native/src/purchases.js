@@ -40,6 +40,7 @@ async function refresh() {
     const owned = await WbStore.owned();
     S.own = owned.includes(CFG.ios);
     if (owned.includes(CFG.iosLife)) S.life = true;
+    else if (S.life && WbStore.revoked && (await WbStore.revoked([CFG.iosLife])).includes(CFG.iosLife)) S.life = false;   // refunded by Apple
     remember();
   } catch (e) {}
   sync();

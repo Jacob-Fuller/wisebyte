@@ -83,6 +83,12 @@ function Screen() {
   );
 }
 
+/* keeps the page from showing through behind the clock and battery */
+function StatusStrip() {
+  const insets = useSafeAreaInsets();
+  return <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: C.ground }} />;
+}
+
 function Toast() {
   if (!ui.toast) return null;
   return (
@@ -108,6 +114,7 @@ function Root() {
       <StatusBar style="light" />
       <View style={{ flex: 1 }}>
         {onScroll ? null : <Screen />}
+        {onScroll ? null : <StatusStrip />}
         {scrollOpened.current ? <View style={[StyleSheet.absoluteFill, onScroll ? null : { opacity: 0, zIndex: -1 }]} pointerEvents={onScroll ? "auto" : "none"}
           accessibilityElementsHidden={!onScroll} importantForAccessibility={onScroll ? "auto" : "no-hide-descendants"}><ScrollScreen active={onScroll} /></View> : null}
       </View>

@@ -63,7 +63,7 @@ export default function AccountScreen() {
   const tt = totalSecs >= 3600 ? Math.floor(totalSecs / 3600) + "h " + Math.round((totalSecs % 3600) / 60) + "m" : Math.round(totalSecs / 60) + "m";
   const topicsMastered = cats.filter(c => c.pct >= 80).length;
   const games = E.activeActs().filter(a => a.pillar === "think");
-  const stat = (b, s) => <View key={s} style={{ width: "31%", paddingVertical: 12, paddingHorizontal: 10, borderRadius: 14, backgroundColor: C.surface2, gap: 2 }}>
+  const stat = (b, s) => <View key={s} style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 10, borderRadius: 14, backgroundColor: C.surface2, gap: 2 }}>
     <Text style={{ fontFamily: F.mono, fontSize: 19, lineHeight: 23, color: C.ink }}>{b}</Text><Text style={{ fontFamily: F.body6, fontSize: 12, color: C.ink2 }}>{s}</Text></View>;
   return (
     <>
@@ -79,9 +79,9 @@ export default function AccountScreen() {
       </Panel>
       <Panel>
         <SectionHead title="Your knowledge" right={`Level ${lv}`} rightStyle={{ fontFamily: F.body }} />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
-          {stat(learned, "Lessons")}{stat(S.stats.dailyCompletes || 0, "Temples raised")}
-          {stat(topicsMastered, "Topics mastered")}{stat(E.liveStreak(), "Day streak")}{stat(totalSecs ? tt : "–", "Learning time")}
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: "row", gap: 8 }}>{stat(learned, "Lessons")}{stat(S.stats.dailyCompletes || 0, "Temples raised")}{stat(topicsMastered, "Topics mastered")}</View>
+          <View style={{ flexDirection: "row", gap: 8 }}>{stat(E.liveStreak(), "Day streak")}{stat(totalSecs ? tt : "–", "Learning time")}</View>
         </View>
       </Panel>
       <Panel>
@@ -90,7 +90,7 @@ export default function AccountScreen() {
           {cats.map(c => { const cc = E.WB.CATEGORIES[c.key];
             return (
               <View key={c.key} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={{ width: 118, flexDirection: "row", alignItems: "center", gap: 7 }}>
+                <View style={{ width: 186, flexDirection: "row", alignItems: "center", gap: 7 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: cc.color }} />
                   <Text numberOfLines={1} style={{ fontFamily: F.body6, fontSize: 14, color: C.ink, flexShrink: 1 }}>{cc.name}</Text>
                 </View>
@@ -120,6 +120,7 @@ export default function AccountScreen() {
                 <Text style={{ fontFamily: F.body7, fontSize: 13, lineHeight: 16, color: C.ink, textAlign: "center" }}>{a.name}</Text>
                 <Text style={{ fontFamily: F.body, fontSize: 11, lineHeight: 14, color: C.ink2, textAlign: "center" }}>{a.desc}</Text>
               </Tap>); })}
+          {E.ACHIEVEMENTS.length % 3 === 2 ? <View style={{ width: "31%" }} /> : null}
         </View>
       </Panel>
       <AccountPanel />
