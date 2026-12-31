@@ -2,7 +2,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const mem = {};
-const KEYS = ["wisebyte.v3", "wb-auth", "wisebyte.sub.wisebyte", "wisebyte.web", "wbs-day", "wbs-kept", "wbs-seen", "wbs-total", "wbs-at", "wbs-welcomed", "wbgo", "wbgo-manifest"];
+const KEYS = ["wisebyte.v3", "wb-auth", "wisebyte.sub.wisebyte", "wisebyte.web", "wisebyte.reset", "wbs-day", "wbs-kept", "wbs-seen", "wbs-total", "wbs-at", "wbs-welcomed", "wbgo", "wbgo-manifest"];
 
 export async function loadAll() {
   try {

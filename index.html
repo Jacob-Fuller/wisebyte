@@ -2625,7 +2625,7 @@ function aboutSheet() {
     <button class="btn ghost block" data-act="sheet-close">Done</button></section>`);
 }
 function resetSheet() {
-  openSheet(`<section class="stack" style="text-align:center"><h2>Reset all progress?</h2><p class="muted">This deletes your streak, XP, lessons, words and achievements on this device. It can't be undone. Your subscription isn't affected.</p>
+  openSheet(`<section class="stack" style="text-align:center"><h2>Reset all progress?</h2><p class="muted">This deletes your streak, XP, lessons, words and achievements on this device${Auth.user() ? " and in your backup" : ""}. It can't be undone. Your subscription isn't affected.</p>
     <button class="btn danger block" data-act="reset-confirm">Yes, reset everything</button><button class="btn ghost block" data-act="sheet-close">Cancel</button></section>`);
 }
 
@@ -2763,7 +2763,14 @@ const Cloud = {
   async push() {
     const u = Auth.user(); if (!u || !Auth.configured()) return;
     await Cloud.req("POST", "", { user_id: u.id, data: { v: 1, profile: state, scroll: Cloud.scrollData() }, updated_at: new Date().toISOString() });
+    try { if (localStorage.getItem("wisebyte.reset") === u.id) localStorage.removeItem("wisebyte.reset"); } catch (e) {}
     Cloud.last = Date.now();
+  },
+  /* "Reset all progress" while signed in clears the backup too, straight away or the next time there's internet */
+  reset() {
+    const u = Auth.user(); if (u) try { localStorage.setItem("wisebyte.reset", u.id); } catch (e) {}
+    store.profiles[aud()] = state = freshProfile(); save();
+    if (u) { clearTimeout(Cloud.timer); Cloud.timer = null; Cloud.push().catch(() => {}); }
   },
   schedule(ms = 2500) {
     if (!Auth.user() || !Auth.configured()) return;
@@ -2773,6 +2780,8 @@ const Cloud = {
     const u = Auth.user(); if (!u || !Auth.configured() || Cloud.busy) return;
     Cloud.busy = true;
     try {
+      /* progress was reset here: replace the backup instead of merging the old progress back in */
+      if (localStorage.getItem("wisebyte.reset") === u.id) { clearTimeout(Cloud.timer); await Cloud.push(); return; }
       const rows = await Cloud.req("GET", "?select=data&user_id=eq." + encodeURIComponent(u.id));
       if (!Auth.user() || Auth.user().id !== u.id) return;   // signed out or deleted while this was loading
       const d = rows && rows[0] && rows[0].data;
@@ -2920,7 +2929,7 @@ document.addEventListener("click", ev => {
     case "manage-sub": return WBStore.manage();
     case "open-doc": return openExternal(id);
     case "reset-sheet": return resetSheet();
-    case "reset-confirm": store.profiles[aud()] = state = freshProfile(); save(); closeSheet(); toast("Progress reset"); return render();
+    case "reset-confirm": Cloud.reset(); closeSheet(); toast("Progress reset"); return render();
     case "tab": tab = id; render(); return window.scrollTo(0, 0);
     case "learn-cat": learnCat = learnCat === id ? "all" : id; learnLevel = "all"; render(); return window.scrollTo(0, 0);
     case "learn-level": learnLevel = id; return render();

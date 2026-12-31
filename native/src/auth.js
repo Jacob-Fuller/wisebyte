@@ -9,7 +9,7 @@ const AUTH_CONFIG = {
   url: "https://xastaekivlmpyzxfwuid.supabase.co",
   anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhhc3RhZWtpdmxtcHl6eGZ3dWlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2MTgzNzgsImV4cCI6MjEwNzE5NDM3OH0.cgbWpmf67zz7SwyRZKKRggD9pfy-ZLzUdhHuHCJpnmM",
 };
-const AUTH_KEY = "wb-auth";
+const AUTH_KEY = "wb-auth", RESET_KEY = "wisebyte.reset";
 
 export const Auth = {
   session: null, onUser: null,
@@ -126,7 +126,14 @@ export const Cloud = {
   async push() {
     const u = Auth.user(); if (!u) return;
     await Cloud.req("POST", "", { user_id: u.id, data: { v: 1, profile: E.state, scroll: Cloud.scrollData() }, updated_at: new Date().toISOString() });
+    if (Store.get(RESET_KEY, null) === u.id) Store.set(RESET_KEY, null);
     Cloud.last = Date.now();
+  },
+  /* "Reset all progress" while signed in clears the backup too, straight away or the next time there's internet */
+  reset() {
+    const u = Auth.user(); if (u) Store.set(RESET_KEY, u.id);
+    E.resetProgress(); E.flushSave();
+    if (u) { clearTimeout(Cloud.timer); Cloud.timer = null; Cloud.push().catch(() => {}); }
   },
   schedule(ms = 2500) {
     if (!Auth.user()) return;
@@ -136,6 +143,8 @@ export const Cloud = {
     const u = Auth.user(); if (!u || Cloud.busy) return;
     Cloud.busy = true;
     try {
+      /* progress was reset here: replace the backup instead of merging the old progress back in */
+      if (Store.get(RESET_KEY, null) === u.id) { clearTimeout(Cloud.timer); await Cloud.push(); return; }
       const rows = await Cloud.req("GET", "?select=data&user_id=eq." + encodeURIComponent(u.id));
       if (!Auth.user() || Auth.user().id !== u.id) return;   // signed out or deleted while this was loading
       const d = rows && rows[0] && rows[0].data;
