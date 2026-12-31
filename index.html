@@ -2533,7 +2533,12 @@ const APP = {
 const WebBilling = {
   user: () => Auth.user(),
   call: async body => Auth.call("/billing", { base: "/functions/v1", token: Auth.user() ? await Auth.fresh() : undefined, body }),
-  enabled: async () => (await Auth.call("/billing", { base: "/functions/v1", body: { action: "status" } })).enabled === true,
+  enabled: async () => {
+    const s = await Auth.call("/billing", { base: "/functions/v1", body: { action: "status" } });
+    /* test mode: only on a device that opened ?billingtest=1, and only for tester accounts */
+    try { if (/[?&]billingtest=1/.test(location.search)) localStorage.setItem("wb-billingtest", "1"); if (s.test && localStorage.getItem("wb-billingtest")) return true; } catch (e) {}
+    return s.enabled === true;
+  },
   async row() {
     const t = await Auth.fresh(), u = Auth.user(); if (!t || !u) return null;
     const r = await fetch(AUTH_CONFIG.url.replace(/\/+$/, "") + "/rest/v1/entitlements?select=lifetime,monthly_status,monthly_until,trial_used&user_id=eq." + encodeURIComponent(u.id), { headers: { apikey: AUTH_CONFIG.anonKey, Authorization: "Bearer " + t } });

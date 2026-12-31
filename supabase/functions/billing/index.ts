@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
 async function stripe(path: string, params?: Record<string, string>, method = params ? "POST" : "GET", idem?: string) {
   const r = await fetch("https://api.stripe.com/v1" + path, {
     method,
-    headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, "Content-Type": "application/x-www-form-urlencoded", ...(idem ? { "Idempotency-Key": idem } : {}) },
+    headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2026-04-22.dahlia", ...(idem ? { "Idempotency-Key": idem } : {}) },
     body: params ? new URLSearchParams(params).toString() : undefined,
   });
   const j = await r.json();
@@ -41,19 +41,47 @@ async function whoIs(req: Request) {
   const u = await r.json();
   return u?.id ? u : null;
 }
-const ready = () => ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_MONTHLY", "STRIPE_PRICE_LIFETIME"].every((k) => env(k));
+/* One key to set: STRIPE_SECRET_KEY. With a test key, only accounts marked `tester` in the entitlements table can check out,
+   so nobody can unlock the live site with a test card. */
+const live = () => /^(sk|rk)_live_/.test(env("STRIPE_SECRET_KEY"));
+const testing = () => /^(sk|rk)_test_/.test(env("STRIPE_SECRET_KEY"));
+
+/* The plans and the webhook are created in Stripe the first time they're needed, then found again by name. Prices include tax. */
+const PLANS: Record<string, { name: string; cents: number; key: string; recurring?: boolean }> = {
+  monthly: { name: "Wisebyte Monthly", cents: 999, key: "wisebyte_monthly_aud", recurring: true },
+  lifetime: { name: "Wisebyte Lifetime", cents: 4999, key: "wisebyte_lifetime_aud" },
+};
+const EVENTS = ["checkout.session.completed", "checkout.session.async_payment_succeeded", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "charge.refunded"];
+async function priceFor(plan: string) {
+  const p = PLANS[plan], found = await stripe(`/prices?active=true&limit=1&lookup_keys[]=${p.key}`);
+  if (found.data.length) return found.data[0].id;
+  return (await stripe("/prices", {
+    currency: "aud", unit_amount: String(p.cents), tax_behavior: "inclusive", lookup_key: p.key,
+    "product_data[name]": p.name, "product_data[tax_code]": "txcd_10103000",
+    ...(p.recurring ? { "recurring[interval]": "month" } : {}),
+  }, "POST", `price-${p.key}`)).id;
+}
+async function ensureWebhook() {
+  const url = `${env("SUPABASE_URL")}/functions/v1/stripe-webhook`;
+  const list = await stripe("/webhook_endpoints?limit=100");
+  if (list.data.some((w: { url: string; status: string }) => w.url === url && w.status === "enabled")) return;
+  const p: Record<string, string> = { url };
+  EVENTS.forEach((e, i) => p[`enabled_events[${i}]`] = e);
+  await stripe("/webhook_endpoints", p, "POST", `webhook-${new Date().toISOString().slice(0, 13)}`);
+}
 const SITE = "https://wisebyte.app/";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const { action, plan } = await req.json().catch(() => ({}));
-  if (action === "status") return json({ enabled: ready() });
-  if (!ready()) return json({ error: "Website subscriptions aren't available yet" }, 503);
+  if (action === "status") return json({ enabled: live(), test: testing() });
+  if (!live() && !testing()) return json({ error: "Website subscriptions aren't available yet" }, 503);
   const user = await whoIs(req);
   if (!user) return json({ error: "Not signed in" }, 401);
   try {
     let r = await row(user.id);
+    if (testing() && !r?.tester) return json({ error: "Website subscriptions aren't available yet" }, 403);
     if (action === "portal") {
       if (!r?.stripe_customer) return json({ error: "No website subscription on this account" }, 404);
       const s = await stripe("/billing_portal/sessions", { customer: r.stripe_customer, return_url: SITE });
@@ -62,6 +90,8 @@ Deno.serve(async (req) => {
     if (action !== "checkout" || !["monthly", "lifetime"].includes(plan)) return json({ error: "Unknown request" }, 400);
     if (r?.lifetime) return json({ error: "This account already has Wisebyte Lifetime" }, 409);
     if (plan === "monthly" && r?.monthly_until && new Date(r.monthly_until) > new Date()) return json({ error: "This account is already subscribed" }, 409);
+    await ensureWebhook();
+    const price = await priceFor(plan);
     if (!r?.stripe_customer) {
       const c = await stripe("/customers", { email: user.email, "metadata[user_id]": user.id }, "POST", `customer-${user.id}`);
       await save(user.id, { stripe_customer: c.id });
@@ -71,7 +101,8 @@ Deno.serve(async (req) => {
       customer: r.stripe_customer, client_reference_id: user.id,
       "metadata[user_id]": user.id, "metadata[plan]": plan,
       "line_items[0][quantity]": "1",
-      "line_items[0][price]": env(plan === "monthly" ? "STRIPE_PRICE_MONTHLY" : "STRIPE_PRICE_LIFETIME"),
+      "line_items[0][price]": price,
+      "managed_payments[enabled]": "true", // Stripe is the seller of record: it handles GST, VAT and sales tax
       success_url: SITE + "?subscribed=1", cancel_url: SITE,
     };
     if (plan === "monthly") {

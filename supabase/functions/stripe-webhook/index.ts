@@ -1,4 +1,4 @@
-// Wisebyte website subscriptions: Stripe tells us about payments here. Every call is checked against the webhook signing secret.
+// Wisebyte website subscriptions: Stripe tells us about payments here. Every event is read back from Stripe before it's trusted.
 const env = (k: string) => Deno.env.get(k) ?? "";
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
 async function stripe(path: string, params?: Record<string, string>, method = params ? "POST" : "GET", idem?: string) {
   const r = await fetch("https://api.stripe.com/v1" + path, {
     method,
-    headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, "Content-Type": "application/x-www-form-urlencoded", ...(idem ? { "Idempotency-Key": idem } : {}) },
+    headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2026-04-22.dahlia", ...(idem ? { "Idempotency-Key": idem } : {}) },
     body: params ? new URLSearchParams(params).toString() : undefined,
   });
   const j = await r.json();
@@ -32,15 +32,11 @@ async function db(query: string, method = "GET", body?: unknown) {
 const row = async (userId: string) => (await db(`?user_id=eq.${encodeURIComponent(userId)}`))[0] ?? null;
 const save = (userId: string, patch: Record<string, unknown>) =>
   db("?on_conflict=user_id", "POST", { user_id: userId, ...patch, updated_at: new Date().toISOString() });
-async function signed(body: string, header: string) {
-  const parts = header.split(",").map((x) => x.split("="));
-  const t = parts.find(([k]) => k === "t")?.[1], sigs = parts.filter(([k]) => k === "v1").map(([, v]) => v);
-  const secret = env("STRIPE_WEBHOOK_SECRET");
-  if (!secret || !t || !sigs.length || Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${body}`)));
-  const want = [...mac].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return sigs.some((s) => { let d = s.length ^ want.length; for (let i = 0; i < want.length; i++) d |= (s.charCodeAt(i) || 0) ^ want.charCodeAt(i); return d === 0; });
+/* A caller can only name an event. What it says is read back from Stripe with our own key, so a forged call can't change anything. */
+async function realEvent(req: Request) {
+  const { id } = await req.json().catch(() => ({}));
+  if (!env("STRIPE_SECRET_KEY") || !/^evt_[A-Za-z0-9_]+$/.test(String(id))) return null;
+  try { return await stripe(`/events/${id}`); } catch (e) { if (/resource_missing/.test(String(e))) return null; throw e; }
 }
 const DAY = 86400;
 /* always reads the subscription as it is now, so late or repeated events can't undo newer ones */
@@ -57,14 +53,16 @@ async function syncSubscription(id: string) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const body = await req.text();
-  if (!(await signed(body, req.headers.get("stripe-signature") ?? ""))) return json({ error: "Bad signature" }, 400);
-  const ev = JSON.parse(body), o = ev.data.object;
   try {
+    const ev = await realEvent(req);
+    if (!ev) return json({ error: "Unknown event" }, 400);
+    const o = ev.data.object;
     if (ev.type.startsWith("customer.subscription.")) await syncSubscription(o.id);
     else if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
       if (o.mode === "subscription" && o.subscription) await syncSubscription(o.subscription);
       else if (o.mode === "payment" && o.payment_status === "paid" && o.metadata?.plan === "lifetime" && o.metadata?.user_id) {
+        const pi = o.payment_intent ? await stripe(`/payment_intents/${o.payment_intent}?expand[]=latest_charge`) : null;
+        if (pi?.latest_charge?.refunded) return json({ received: true });
         await save(o.metadata.user_id, { lifetime: true });
         /* Lifetime replaces the website's monthly plan, so nobody pays twice */
         const r = await row(o.metadata.user_id);
@@ -73,7 +71,7 @@ Deno.serve(async (req) => {
     } else if (ev.type === "charge.refunded" && o.refunded && o.metadata?.plan === "lifetime" && o.metadata?.user_id) await save(o.metadata.user_id, { lifetime: false });
     return json({ received: true });
   } catch (e) {
-    console.error(ev.type, String(e));
+    console.error(String(e));
     return json({ error: "Try again" }, 500); // Stripe retries
   }
 });

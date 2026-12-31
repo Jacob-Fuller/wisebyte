@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
 async function stripe(path: string, params?: Record<string, string>, method = params ? "POST" : "GET", idem?: string) {
   const r = await fetch("https://api.stripe.com/v1" + path, {
     method,
-    headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, "Content-Type": "application/x-www-form-urlencoded", ...(idem ? { "Idempotency-Key": idem } : {}) },
+    headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2026-04-22.dahlia", ...(idem ? { "Idempotency-Key": idem } : {}) },
     body: params ? new URLSearchParams(params).toString() : undefined,
   });
   const j = await r.json();

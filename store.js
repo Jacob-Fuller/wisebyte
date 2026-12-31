@@ -252,7 +252,7 @@
     const storeName = S.mode === "apple" ? "Apple ID" : S.mode === "microsoft" ? "Microsoft account" : "store account";
     const webBuy = S.mode === "web" && W.on;
     const renewal = webBuy
-      ? "Prices are in Australian dollars. Payment is taken by Stripe. The subscription renews automatically each month until you cancel it under Account, Subscription."
+      ? "Prices are in Australian dollars and include tax. Sold through Link, by Stripe. The subscription renews automatically each month until you cancel it under Account, Subscription."
       : S.mode === "microsoft"
       ? "Payment is charged to your Microsoft account when you confirm. The subscription renews automatically each month until you cancel it in your Microsoft account's Services & subscriptions page."
       : "Payment is charged to your Apple ID when you confirm. The subscription renews automatically each month unless you cancel at least 24 hours before the end of the current period, and your account is charged for renewal within 24 hours before the period ends. Manage or cancel any time in your App Store account settings.";
