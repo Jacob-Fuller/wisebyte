@@ -2780,7 +2780,8 @@ function authSheet(mode, note, isErr) {
     signin: ["Sign in", `${email}${pw("password", "Password", "current-password")}`,
       "Sign in", `<button type="button" class="swap" data-act="auth" data-id="forgot">Forgot your password?</button><button type="button" class="swap" data-act="auth" data-id="signup">New here? Create an account</button>`],
     forgot: ["Reset your password", `<p class="muted">Enter your email and we'll send you a code to set a new password.</p>${email}`, "Send code", ""],
-    reset: ["Set a new password", `<p class="muted">If there's an account for <b>${em}</b>, we've sent it a code.</p>${code}${pw("password", "New password", "new-password")}${pw("confirm", "Confirm new password", "new-password")}`, "Save password", ""],
+    reset: ["Set a new password", `<p class="muted">If there's an account for <b>${em}</b>, we've sent it a code. No email after a minute? Check your junk folder and that this is the email you signed up with.</p>${code}${pw("password", "New password", "new-password")}${pw("confirm", "Confirm new password", "new-password")}`, "Save password",
+      `<button type="button" class="swap" data-act="auth-resend-reset">Send a new code</button><button type="button" class="swap" data-act="auth" data-id="forgot">Use a different email</button><button type="button" class="swap" data-act="auth" data-id="signup">No account yet? Create one</button>`],
     change: ["Change password", `${pw("password", "New password", "new-password")}${pw("confirm", "Confirm new password", "new-password")}`, "Save password", ""],
   }[mode];
   openSheet(`<form class="auth" data-form="auth" data-mode="${mode}" novalidate><h2>${V[0]}</h2>${msg}${V[1]}
@@ -2857,6 +2858,7 @@ document.addEventListener("click", ev => {
     case "ach": return achSheet(id);
     case "sheet-close": return closeSheet();
     case "auth": return authSheet(id);
+    case "auth-resend-reset": return Auth.recover(authEmail).then(() => authSheet("reset", "If there's an account for this email, a new code is on its way.")).catch(e => authSheet("reset", e.message, true));
     case "auth-resend": return Auth.resend(authEmail).then(() => authSheet("verify", "New code sent.")).catch(e => authSheet("verify", e.message, true));
     case "auth-signout": return Auth.signOut().then(() => { toast("Signed out"); render(); });
     case "auth-delete": return authDeleteSheet();
