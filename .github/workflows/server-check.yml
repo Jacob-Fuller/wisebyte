@@ -1,0 +1,25 @@
+# Checks once a day that both apps' websites and account servers answer.
+# If one doesn't, this run fails and GitHub emails the owner. The keys below are the public ones already in the apps.
+name: Server check
+on:
+  schedule:
+    - cron: "23 20 * * *"   # 6:23am Brisbane
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          bad=0
+          check() { # name, address, key
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 --retry 3 --retry-delay 20 --retry-all-errors -H "apikey: $3" "$2" || true)
+            echo "$1: $code"
+            if [ "$code" != 200 ]; then echo "::error::$1 isn't answering ($code)"; bad=1; fi
+          }
+          check "Wisebyte website" https://wisebyte.app/ ""
+          check "Roster Board website" https://rosterboard.net/ ""
+          check "Wisebyte accounts" "https://xastaekivlmpyzxfwuid.supabase.co/auth/v1/health" "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhhc3RhZWtpdmxtcHl6eGZ3dWlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2MTgzNzgsImV4cCI6MjEwNzE5NDM3OH0.cgbWpmf67zz7SwyRZKKRggD9pfy-ZLzUdhHuHCJpnmM"
+          check "Roster Board accounts" "https://ebwfzcbynbsucrjnlumg.supabase.co/auth/v1/health" "sb_publishable__cG1svz5wKzy7JyK7PSM0A_IdPBC-ey"
+          exit $bad
