@@ -44,6 +44,7 @@ jobs:
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
           (cd out && maestro --device "$D" test ../native/scripts/simulator-flow.yaml) 2>&1 | tee -a out/result.txt || true
           xcrun simctl spawn "$D" launchctl list | grep -q $ID && echo "RUNNING at the end" | tee -a out/result.txt
+          find ~/.maestro/tests native "$PWD" -name "[01][0-9]-*.png" -not -path "*/node_modules/*" -exec cp -n {} out/ \; 2>/dev/null || true
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i wisebyte | tee -a out/result.txt || true
       - name: Keep the pictures
         if: always()

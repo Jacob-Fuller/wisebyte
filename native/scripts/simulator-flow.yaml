@@ -13,7 +13,7 @@ appId: au.wisebyte.wisebyte
 - repeat:
     times: 5
     commands:
-      - tapOn: { text: "^A$|^A .*", optional: true }
+      - tapOn: { point: "50%,45%" }
       - tapOn: { text: "Continue", optional: true }
 - takeScreenshot: 04-after-quiz
 - tapOn: "Close"
