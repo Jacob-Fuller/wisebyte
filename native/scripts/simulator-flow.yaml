@@ -19,15 +19,24 @@ appId: au.wisebyte.wisebyte
 - tapOn: "Close"
 - tapOn: "Library.*"
 - takeScreenshot: 05-library
-- tapOn: "Arena.*"
-- takeScreenshot: 06-arena
+- swipe: { start: "50%,70%", end: "50%,25%", duration: 600 }
+- waitForAnimationToEnd
+- takeScreenshot: 06-library-swiped
 - tapOn: "Wisebyte Scroll.*"
 - takeScreenshot: 07-scroll
-- swipe: { direction: UP }
-- swipe: { direction: UP }
-- takeScreenshot: 08-scroll-down
-- tapOn: { text: "Account", index: 1, optional: true }
-- takeScreenshot: 09-account
+- swipe: { start: "50%,75%", end: "50%,30%", duration: 600 }
+- waitForAnimationToEnd
+- takeScreenshot: 08-scroll-swiped
+- tapOn: { text: "Start reading", optional: true }
+- swipe: { start: "97%,75%", end: "97%,30%", duration: 300 }
+- swipe: { start: "50%,75%", end: "50%,30%", duration: 300 }
+- swipe: { start: "50%,75%", end: "50%,30%", duration: 300 }
+- waitForAnimationToEnd
+- takeScreenshot: 09-scroll-further
+- tapOn: "Arena.*"
+- takeScreenshot: 10-arena
+- tapOn: "Wisebyte Scroll.*"
+- takeScreenshot: 11-scroll-kept-place
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: ".*Knowledge.*", timeout: 30000 }
-- takeScreenshot: 10-reopened
+- takeScreenshot: 12-reopened
