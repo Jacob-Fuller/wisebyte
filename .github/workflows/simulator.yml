@@ -1,0 +1,53 @@
+# Opens the iPhone app in Apple's simulator and taps through it, so a crash shows up before TestFlight. Run by hand.
+# Pictures go to the simulator-photos branch.
+name: Simulator
+on: workflow_dispatch
+permissions: { contents: write }
+concurrency: { group: simulator, cancel-in-progress: true }
+jobs:
+  look:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Use a safe Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1); sudo xcode-select -s "$x"; xcodebuild -version
+      - name: Create the iOS project
+        working-directory: native
+        run: |
+          npm install --legacy-peer-deps --no-audit --no-fund
+          npx expo install --fix -- --legacy-peer-deps
+          npx expo prebuild --platform ios --clean --no-install
+          cd ios && pod install
+          perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = (\d+)(\.\d+)?;/$1 < 15 ? "IPHONEOS_DEPLOYMENT_TARGET = 15.1;" : $&/e' Pods/Pods.xcodeproj/project.pbxproj
+      - name: Build
+        working-directory: native/ios
+        env: { EXPO_PUBLIC_TESTER_UNLOCK: "1" }
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Wisebyte.xcworkspace -scheme Wisebyte -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- build > /tmp/build.log 2>&1 || { grep -nE "error:|BUILD FAILED" /tmp/build.log | sort -u | head -60; exit 1; }
+      - name: Look
+        run: |
+          mkdir -p out; ID=au.wisebyte.wisebyte
+          xcrun simctl list devices available | grep iPhone | head
+          D=$(xcrun simctl list devices available | grep -E "iPhone 1[67] \(|iPhone 1[67] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl bootstatus "$D" -b
+          xcrun simctl install "$D" /tmp/dd/Build/Products/Release-iphonesimulator/Wisebyte.app
+          xcrun simctl launch "$D" $ID; sleep 12; xcrun simctl io "$D" screenshot out/01-first-open.png
+          xcrun simctl spawn "$D" launchctl list | grep -q $ID && echo "RUNNING after first open" | tee out/result.txt || { echo "NOT RUNNING" | tee out/result.txt; }
+          xcrun simctl terminate "$D" $ID; xcrun simctl launch "$D" $ID; sleep 8
+          xcrun simctl spawn "$D" launchctl list | grep -q $ID && echo "RUNNING after reopening" | tee -a out/result.txt
+          curl -fsSL "https://get.maestro.mobile.dev" | bash; export PATH="$PATH:$HOME/.maestro/bin"
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
+          (cd out && maestro --device "$D" test ../native/scripts/simulator-flow.yaml) 2>&1 | tee -a out/result.txt || true
+          xcrun simctl spawn "$D" launchctl list | grep -q $ID && echo "RUNNING at the end" | tee -a out/result.txt
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i wisebyte | tee -a out/result.txt || true
+      - name: Keep the pictures
+        if: always()
+        run: |
+          cd out 2>/dev/null || exit 0; git init -q -b simulator-photos; git add -A
+          git -c user.name="Wisebyte" -c user.email="noreply@wisebyte.app" commit -qm "Simulator pictures" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" simulator-photos

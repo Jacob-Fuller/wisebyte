@@ -518,7 +518,10 @@ export function wrapUp() {
 
 /* ============ 5. QUESTION BUILDERS ============ */
 function mcOptions(right, pool, n = 3) { const others = shuffle(pool.filter(x => x !== right)).slice(0, n); const o = shuffle([right, ...others]); return { options: o, answer: o.indexOf(right) }; }
-function wordPool(e, samePos = true) { const all = allWords().filter(x => x.w !== e.w); const same = all.filter(x => x.pos === e.pos); return samePos && same.length >= 3 ? same : all; }
+/* a word with nearly the same meaning is never offered as a wrong answer */
+const lowSet = a => new Set((a || []).map(s => String(s).toLowerCase()));
+function nearWords(e) { const mine = lowSet(e.syn), me = e.w.toLowerCase(); return x => { const w = x.w.toLowerCase(), s = lowSet(x.syn); return mine.has(w) || s.has(me) || [...s].filter(v => mine.has(v)).length > 0; }; }
+function wordPool(e, samePos = true) { const near = nearWords(e), all = allWords().filter(x => x.w !== e.w && !near(x)); const same = all.filter(x => x.pos === e.pos); return samePos && same.length >= 3 ? same : all; }
 function qLesson(l, qi, sub) {
   const q = l.quiz[qi]; const o = shuffle(q.o.map((t, i) => ({ t, i })));
   return { src: "lesson", id: l.id, qi, s: q.s, prompt: esc(q.q), sub, options: o.map(x => esc(x.t)), answer: o.findIndex(x => x.i === q.a), explain: esc(q.e) };
@@ -542,7 +545,7 @@ function fitSentence(e) {
 }
 function qFit(e) {
   const right = fitSentence(e); if (!right) return qMeaning(e);
-  const others = shuffle(allWords().filter(x => x.w !== e.w).map(fitSentence).filter(x => x && x !== right)).slice(0, 3);
+  const near = nearWords(e), others = shuffle(allWords().filter(x => x.w !== e.w && !near(x)).map(fitSentence).filter(x => x && x !== right)).slice(0, 3);
   const o = shuffle([right, ...others]), fmtS = x => esc(x).replace("___", "<b>_____</b>");
   return { src: "word", w: e.w, fit: true, sub: "Which sentence does it fit best?", prompt: `<span class="fit-w">${esc(e.w)}</span>`, options: o.map(fmtS), answer: o.indexOf(right), explain: esc(right.replace("___", e.w)) + `<br><span class="muted small">${esc(e.w)}: ${esc(e.def)}</span>` };
 }
@@ -630,10 +633,10 @@ export function topicLessons(key) {
 /* disclaimers */
 const DISCLAIMERS = {
   health: "General information only, not medical advice. Talk to your doctor or a health professional about your own situation.",
-  money: "General information only, not financial advice. It doesn't consider your circumstances. Consider speaking to a licensed financial adviser.",
-  law: "General information only, not legal advice. Some laws differ between states and territories, and laws change over time. For your situation, contact Legal Aid or a lawyer.",
-  safety: "General information only, not a substitute for first aid training or official emergency advice. In an emergency, call Triple Zero (000).",
-  mind: "Educational content, not a substitute for professional support. If you're struggling, call Lifeline on 13 11 14 or talk to your GP.",
+  money: "General information only, not financial advice. It doesn't consider your circumstances, and any tax, super or banking rules are Australian. Consider speaking to a licensed financial adviser.",
+  law: "General information only, not legal advice. Any laws described are Australian unless stated. They differ between states and territories and change over time. For your situation, contact a legal aid service or a lawyer.",
+  safety: "General information only, not a substitute for first aid training or official emergency advice. In an emergency, call your local emergency number: 000 in Australia, 112 in Europe, 911 in the US and Canada, 999 in the UK.",
+  mind: "Educational content, not a substitute for professional support. If you're struggling, talk to your doctor or a crisis line in your country (in Australia, Lifeline on 13 11 14).",
 };
 const LAW_IDS = ["legal-system-au", "constitution-au", "contracts", "consumer-rights", "workplace-rights", "renting", "start-business-au", "making-a-will", "contractor-or-employee", "burnout-and-disconnecting", "trial-by-jury", "ai-images", "mabo-native-title", "complaints-that-get-results", "buying-a-used-car", "mygov-and-government-services", "reading-your-payslip", "asking-for-a-pay-rise", "leaving-a-job-well", "hiring-a-tradie", "privacy", "after-someone-dies", "human-rights", "moving-house-checklist"];
 const MONEY_IDS = ["lodging-your-tax-return", "super-housekeeping", "comparing-personal-loans", "getting-out-of-debt", "big-purchases-bnpl", "building-an-emergency-fund", "income-protection-insurance", "private-health-insurance-decoded", "making-an-insurance-claim", "cutting-household-bills", "blockchain", "cut-power-water-bills", "buying-a-home-step-by-step", "scams", "economic-moats", "mcdonalds-franchising", "cash-flow", "business-model", "valuing-a-business", "choice-overload"];
@@ -678,6 +681,8 @@ export function closePlayer() {
   if (timer) { clearInterval(timer); timer = null; }
   if (memTimer) { clearTimeout(memTimer); memTimer = null; }
   const secs = Math.min((Date.now() - P.t0) / 1000, 1200); if (secs > 3) day().secs += secs;
+  const raisedAll = P.pillarsBefore && P.pillarsBefore.size < 5 && day().done;
+  if (raisedAll && state.stats.dailyCompletes >= 2 && (!state.ratingAsked || daysBetween(state.ratingAsked, today()) >= 120) && hooksPlayer.rating) { state.ratingAsked = today(); setTimeout(hooksPlayer.rating, 1200); }
   save(); P = null; changed();
 }
 function tick() {
@@ -724,6 +729,31 @@ export function startRecall() {
 }
 function wordSteps(list, kinds) {
   return list.map(e => { let k = pick(kinds); if (k === "odd" && !canOdd(e)) k = "meaning"; return { t: "q", q: wordQ[k](e) }; });
+}
+/* My words: up to ten saved words, the ones due first. Right answers on separate days lead to "mastered". */
+export const PRACTICE_MIN = 4;
+export const myWords = () => Object.keys(state.words).map(entry).filter(Boolean);
+export function startPractice() {
+  const due = e => state.words[e.w].due <= today() ? 1 : 0;
+  const list = shuffle(myWords()).sort((a, b) => due(b) - due(a)).slice(0, 10); if (!list.length) return;
+  start({ mode: "practice", total: list.length, steps: [...wordSteps(list, ["fit", "meaning", "fromDef"]).map((st, i) => ({ ...st, head: `Word test · ${i + 1} of ${list.length}` })), { t: "summary" }] });
+}
+/* Quotes you've read: who said it, or what it means. Mastered the same way as words. */
+export const myQuotes = () => quotePool().filter(x => state.quotes[x.id]);
+const quoteRec = id => (state.quoteRecs || {})[id];
+export const quoteMastered = id => { const r = quoteRec(id); return !!r && r.box >= RULES.masteredBox; };
+export function startQuoteTest() {
+  const pool = quotePool(), due = x => { const r = quoteRec(x.id); return !r || r.due <= today() ? 1 : 0; };
+  const list = shuffle(myQuotes()).sort((a, b) => due(b) - due(a)).slice(0, 10); if (!list.length) return;
+  const steps = list.map((x, i) => {
+    const who = Math.random() < 0.5, m = who ? mcOptions(x.a, [...new Set(pool.map(y => y.a))]) : mcOptions(x.m, pool.map(y => y.m));
+    return { t: "q", head: `Quote test · ${i + 1} of ${list.length}`, q: { src: "quote", id: x.id, prompt: `“${esc(x.q)}”`, sub: who ? "Who said it?" : "What does it mean?", options: m.options.map(esc), answer: m.answer, explain: esc(who ? `${x.a}: ${x.w}.` : x.m) } };
+  });
+  start({ mode: "practice", quotes: true, total: steps.length, steps: [...steps, { t: "summary" }] });
+}
+function updateQuote(id, right) {
+  state.quoteRecs = state.quoteRecs || {};
+  srUpdate(state.quoteRecs[id] || (state.quoteRecs[id] = { box: 0, due: today() }), right);
 }
 export function startTrial() {
   /* half general knowledge, half your own: only lessons you've done and words you've saved. Too few of those yet, and general knowledge fills the gap. */
@@ -774,7 +804,7 @@ export function startInner(kind) {
 export function startRandomLesson() { startLesson(pick(freshPool(lessons())).id); }
 
 /* --- moving through steps --- */
-export const hooksPlayer = { speak: null };
+export const hooksPlayer = { speak: null, rating: null };
 export function advance() {
   const s = P.steps[P.i];
   if (s.t === "q" && P.answered === null) return;
@@ -796,7 +826,7 @@ export function answer(i) {
   if (right) P.score++;
   if (P.mode === "lesson") { if (s.retry) { if (right) P.retryRight++; } else P.results.push({ qi: q.qi, s: q.s, right }); }
   else if (P.mode === "recall") { lessonRecall(q.id, right); if (right) addXp(RULES.xp.recallRight); }
-  else if (P.mode === "review" || P.mode === "practice") { updateWord(q.w, right); if (right) addXp(RULES.xp.reviewRight); }
+  else if (P.mode === "review" || P.mode === "practice") { if (q.src === "quote") updateQuote(q.id, right); else updateWord(q.w, right); if (right) addXp(RULES.xp.reviewRight); }
   else if (P.mode === "quiz" || P.mode === "mastery" || P.mode === "memory") { if (P.mode === "memory" && !q.src) {} else if (q.src === "lesson") lessonRecall(q.id, right); else updateWord(q.w, right); }
   else if (P.mode === "vocab") { const t = P.tally[q.lvl]; t[1]++; if (right) t[0]++; }
   save(); changed();
@@ -884,8 +914,8 @@ function finishSession() {
     title = "Quick recall"; xp = P.score * RULES.xp.recallRight; lines.push([`Remembered (${P.score}/${total})`, `+${xp}`]);
     note = P.score === total ? "Locked in. These lessons come back later, spaced further apart." : "Missed ones come back tomorrow. That's how they stick.";
   } else if (m === "review" || m === "practice") {
-    title = m === "review" ? "Word review" : "Practice"; xp = P.score * RULES.xp.reviewRight; lines.push([`Correct (${P.score}/${total})`, `+${xp}`]);
-    note = "Words you miss come back sooner. Words you know come back later.";
+    title = m === "review" ? "Word review" : P.quotes ? "Quote test" : "Word test"; xp = P.score * RULES.xp.reviewRight; lines.push([`Correct (${P.score}/${total})`, `+${xp}`]);
+    note = `Get ${P.quotes ? "a quote" : "a word"} right on three different days to master it.`;
   } else if (m === "memory") {
     title = "Review"; xp = P.score * RULES.xp.reviewRight; lines.push([`Remembered (${P.score}/${total})`, `+${xp}`]);
     if (!day().review) { day().review = true; xp += 10; lines.push(["Daily review done", "+10"]); }

@@ -1,0 +1,33 @@
+appId: au.wisebyte.wisebyte
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil: { visible: "Start: Knowledge", timeout: 30000 }
+- takeScreenshot: 02-temple
+- tapOn: "Start: Knowledge"
+- extendedWaitUntil: { visible: "Start reading", timeout: 10000 }
+- takeScreenshot: 03-lesson
+- tapOn: "Start reading"
+- repeat: { times: 4, commands: [ { tapOn: "Next" } ] }
+- tapOn: "Test yourself"
+- repeat:
+    times: 5
+    commands:
+      - tapOn: { text: "^A$|^A .*", optional: true }
+      - tapOn: { text: "Continue", optional: true }
+- takeScreenshot: 04-after-quiz
+- tapOn: "Close"
+- tapOn: "Library.*"
+- takeScreenshot: 05-library
+- tapOn: "Arena.*"
+- takeScreenshot: 06-arena
+- tapOn: "Wisebyte Scroll.*"
+- takeScreenshot: 07-scroll
+- swipe: { direction: UP }
+- swipe: { direction: UP }
+- takeScreenshot: 08-scroll-down
+- tapOn: { text: "Account", index: 1, optional: true }
+- takeScreenshot: 09-account
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: ".*Knowledge.*", timeout: 30000 }
+- takeScreenshot: 10-reopened

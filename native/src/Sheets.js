@@ -73,7 +73,7 @@ function AboutSheet() {
   return (
     <>
       <SectionHead title="About Wisebyte" right="v1.0.1" />
-      <Text style={T.muted}>Bite-sized lessons in knowledge, words, life skills, ideas and thinking, for curious Australians.</Text>
+      <Text style={T.muted}>Bite-sized lessons in knowledge, words, life skills, ideas and thinking, for curious people.</Text>
       <View style={{ gap: 6 }}>
         <SetRow title="Restore purchases" sub="Already subscribed on this account?" onPress={() => Purchases.restore().then(() => toast(Purchases.entitled() ? "Subscription restored" : "No active subscription found"))} />
         <SetRow title="Manage subscription" sub="Change or cancel in your App Store account settings" onPress={() => Purchases.manage()} />
@@ -83,7 +83,7 @@ function AboutSheet() {
         <SetRow title="Reset all progress" danger onPress={() => openSheet("reset")} />
       </View>
       <View style={{ paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.surface2, borderLeftWidth: 3, borderLeftColor: C.gold }}>
-        <Text style={{ fontFamily: F.body, fontSize: 12.5, lineHeight: 18, color: C.ink2 }}>Wisebyte is for general education and interest. Lessons on health, money, law, safety and wellbeing are general information only, not professional advice, and don't consider your circumstances. Always seek advice from a qualified professional about your own situation. In an emergency, call Triple Zero (000). For crisis support, call Lifeline on 13 11 14.</Text>
+        <Text style={{ fontFamily: F.body, fontSize: 12.5, lineHeight: 18, color: C.ink2 }}>Wisebyte is for general education and interest. Lessons on health, money, law, safety and wellbeing are general information only, not professional advice, and don't consider your circumstances. Always seek advice from a qualified professional about your own situation. In an emergency, call your local emergency number (000 in Australia). For crisis support in Australia, call Lifeline on 13 11 14.</Text>
       </View>
       <Text style={{ fontFamily: F.body, fontSize: 11.5, lineHeight: 17, color: C.ink2, textAlign: "center" }}>© {new Date().getFullYear()} Wisebyte. Your progress is stored on this device{Auth.user() ? " and backed up to your account" : ""}.</Text>
     </>

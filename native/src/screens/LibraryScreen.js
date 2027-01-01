@@ -119,15 +119,16 @@ function LookupPanel() {
 
 function VocabularyPage() {
   const list = E.lib().slice().sort((a, b) => a.w.localeCompare(b.w));
-  const mine = Object.keys(E.state.words).map(E.entry).filter(Boolean);
+  const mine = E.myWords(), mast = mine.filter(e => E.mastered(e.w)).length;
   return (
     <>
       <Panel>
-        <SectionHead title="My words" right={`${mine.length} saved`} />
+        <SectionHead title="My words" right={`${mine.length} saved${mast ? ` · ${mast} mastered` : ""}`} />
         <Text style={T.small}>See the word and hear it.</Text>
         {mine.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{mine.slice(0, 24).map(e => (
           <Tap key={e.w} onPress={() => openSheet("word", { w: e.w })} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
             <Text style={{ fontFamily: F.body6, fontSize: 13, color: C.ink }}>{e.w}</Text></Tap>))}</View> : null}
+        {mine.length >= E.PRACTICE_MIN ? <Btn title="Test my words" onPress={E.startPractice} style={{ alignSelf: "flex-start" }} /> : null}
       </Panel>
       <LookupPanel />
       <Fold open={!!ui.foldOpen.words} onToggle={() => toggleFold("words")} title="All words" meta={plural(list.length, "word")}>
@@ -215,7 +216,9 @@ export default function LibraryScreen() {
     if (ui.libPillar === "vocabulary") return <><Header />{head}<VocabularyPage /></>;
     if (ui.libPillar === "expression") {
       const Q = E.quotePool().sort((a, b) => a.a.localeCompare(b.a));
-      return <><Header />{head}<Text style={T.small}>{plural(Q.length, "quote")} · {Q.filter(x => E.state.quotes[x.id]).length} learned</Text>
+      const read = Q.filter(x => E.state.quotes[x.id]).length, mast = Q.filter(x => E.quoteMastered(x.id)).length;
+      return <><Header />{head}<Text style={T.small}>{plural(Q.length, "quote")} · {read} learned{mast ? ` · ${mast} mastered` : ""}</Text>
+        {read >= E.PRACTICE_MIN ? <Btn title="Test my quotes" onPress={E.startQuoteTest} style={{ alignSelf: "flex-start" }} /> : null}
         <Progressive items={Q} render={x => <QuoteRow key={x.i} x={x} />} /></>;
     }
     if (ui.libPillar === "cognition") {

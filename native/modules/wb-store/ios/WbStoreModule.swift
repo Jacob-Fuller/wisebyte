@@ -105,6 +105,17 @@ public class WbStoreModule: Module {
       return true
     }
 
+    // Apple's own rating prompt. iOS decides whether it actually appears (three times a year at most).
+    AsyncFunction("requestReview") { () async -> Bool in
+      await MainActor.run {
+        guard let scene = UIApplication.shared.connectedScenes
+          .compactMap({ $0 as? UIWindowScene })
+          .first(where: { $0.activationState == .foregroundActive }) else { return false }
+        SKStoreReviewController.requestReview(in: scene)
+        return true
+      }
+    }
+
     AsyncFunction("manage") { () async throws -> Bool in
       let scene: UIWindowScene? = await MainActor.run {
         UIApplication.shared.connectedScenes

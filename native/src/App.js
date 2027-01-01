@@ -42,7 +42,7 @@ class Boundary extends React.Component {
     return (
       <View style={{ flex: 1, backgroundColor: C.ground, padding: 24, justifyContent: "center", gap: 12 }}>
         <Text style={{ color: C.ink, fontSize: 22, fontWeight: "600" }}>Something went wrong</Text>
-        <Text style={{ color: C.ink2, fontSize: 14 }}>{String(this.state.err && (this.state.err.stack || this.state.err.message) || this.state.err).slice(0, 1200)}</Text>
+        <Text style={{ color: C.ink2, fontSize: 15, lineHeight: 22 }}>Your progress is saved. If this keeps happening, email contact@wisebyte.app.</Text>
         <Tap onPress={() => this.setState({ err: null })} style={{ alignSelf: "flex-start", paddingVertical: 12, paddingHorizontal: 18, borderRadius: 14, backgroundColor: C.accent }}>
           <Text style={{ color: C.accentInk, fontWeight: "700" }}>Try again</Text>
         </Tap>

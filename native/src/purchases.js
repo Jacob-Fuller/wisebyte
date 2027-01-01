@@ -3,6 +3,7 @@ import WbStore from "../modules/wb-store";
 import * as Store from "./storage";
 import { ui, changed, toast } from "./bus";
 import { AppState } from "react-native";
+import * as E from "./engine";
 import { Auth, webEntitlement } from "./auth";
 
 const CFG = {
@@ -75,6 +76,7 @@ const api = {
   get monthly() { return S.own; },
   get lifetime() { return S.life; },
   async init() {
+    E.hooksPlayer.rating = api.askForRating;
     recall();
     web = Store.get(WEB_KEY, null);
     /* a new sign-in, a sign-out or a different account; not every token refresh */
@@ -118,6 +120,8 @@ const api = {
   },
   async restore() { if (!WbStore) return; try { await WbStore.restore(); } catch (e) {} await refresh(); await syncWeb(); },
   async manage() { if (api.web) return toast("Your plan was bought at wisebyte.app. Sign in there to manage it."); if (!WbStore) return; try { await WbStore.manage(); } catch (e) {} },
+  /* asked after a finished temple, from the second one on, at most every four months */
+  async askForRating() { try { if (WbStore && WbStore.requestReview) await WbStore.requestReview(); } catch (e) {} },
   showPaywall(opt) { ui.paywall = Object.assign({ dismissable: true, reason: "" }, opt || {}); changed(); },
   hidePaywall() { if (api.entitled() || (ui.paywall && ui.paywall.dismissable)) { ui.paywall = null; changed(); } },
 };

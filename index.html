@@ -1420,7 +1420,10 @@ const callouts = list => (list || []).map(c => `<div class="callout ${c.cls}">${
 
 /* ============ 5. QUESTION BUILDERS ============ */
 function mcOptions(right, pool, n = 3) { const others = shuffle(pool.filter(x => x !== right)).slice(0, n); const o = shuffle([right, ...others]); return { options: o, answer: o.indexOf(right) }; }
-function wordPool(e, samePos = true) { const all = allWords().filter(x => x.w !== e.w); const same = all.filter(x => x.pos === e.pos); return samePos && same.length >= 3 ? same : all; }
+/* a word with nearly the same meaning is never offered as a wrong answer */
+const lowSet = a => new Set((a || []).map(s => String(s).toLowerCase()));
+function nearWords(e) { const mine = lowSet(e.syn), me = e.w.toLowerCase(); return x => { const w = x.w.toLowerCase(), s = lowSet(x.syn); return mine.has(w) || s.has(me) || [...s].filter(v => mine.has(v)).length > 0; }; }
+function wordPool(e, samePos = true) { const near = nearWords(e), all = allWords().filter(x => x.w !== e.w && !near(x)); const same = all.filter(x => x.pos === e.pos); return samePos && same.length >= 3 ? same : all; }
 function qLesson(l, qi, sub) {
   const q = l.quiz[qi]; const o = shuffle(q.o.map((t, i) => ({ t, i })));
   return { src: "lesson", id: l.id, qi, s: q.s, prompt: esc(q.q), sub, options: o.map(x => esc(x.t)), answer: o.findIndex(x => x.i === q.a), explain: esc(q.e) };
@@ -1443,7 +1446,7 @@ function fitSentence(e) {
 }
 function qFit(e) {
   const right = fitSentence(e); if (!right) return qMeaning(e);
-  const others = shuffle(allWords().filter(x => x.w !== e.w).map(fitSentence).filter(x => x && x !== right)).slice(0, 3);
+  const near = nearWords(e), others = shuffle(allWords().filter(x => x.w !== e.w && !near(x)).map(fitSentence).filter(x => x && x !== right)).slice(0, 3);
   const o = shuffle([right, ...others]), fmt = x => esc(x).replace("___", "<b>_____</b>");
   return { src: "word", w: e.w, fit: true, sub: "Which sentence does it fit best?", prompt: `<span class="fit-w">${esc(e.w)}</span>`, options: o.map(fmt), answer: o.indexOf(right), explain: esc(right.replace("___", e.w)) + `<br><span class="muted small">${esc(e.w)}: ${esc(e.def)}</span>` };
 }
@@ -1683,7 +1686,7 @@ function templeSVG(items) {
   </svg>`;
 }
 function renderToday() {
-  const d = day(), items = pillarItems(), n = items.filter(x => x.done).length;
+  const d = day(), items = pillarItems(), n = items.filter(x => x.done).length, next = items.find(x => !x.done);
   const title = n === 5 ? "The temple stands" : n === 0 ? "Raise today's temple" : `${5 - n} ${5 - n === 1 ? "pillar" : "pillars"} left to raise`;
   return header() + `
   <section class="dayhead">
@@ -1691,6 +1694,7 @@ function renderToday() {
     <h1>${title}</h1>
   </section>
   <section class="temple-wrap">${templeSVG(items)}</section>
+  ${next ? `<button class="btn block" data-act="${next.act}" ${next.id ? `data-id="${next.id}"` : ""}>${n ? "Next" : "Start"}: ${next.name}</button>` : ""}
   ${reviewCompact()}`;
 }
 
@@ -2586,10 +2590,10 @@ function openExternal(url) {
 function paywallSheet() { closeSheet(); WBStore.showPaywall({ dismissable: true }); }
 const DISCLAIMERS = {
   health: "General information only, not medical advice. Talk to your doctor or a health professional about your own situation.",
-  money: "General information only, not financial advice. It doesn't consider your circumstances. Consider speaking to a licensed financial adviser.",
-  law: "General information only, not legal advice. Some laws differ between states and territories, and laws change over time. For your situation, contact Legal Aid or a lawyer.",
-  safety: "General information only, not a substitute for first aid training or official emergency advice. In an emergency, call Triple Zero (000).",
-  mind: "Educational content, not a substitute for professional support. If you're struggling, call Lifeline on 13 11 14 or talk to your GP.",
+  money: "General information only, not financial advice. It doesn't consider your circumstances, and any tax, super or banking rules are Australian. Consider speaking to a licensed financial adviser.",
+  law: "General information only, not legal advice. Any laws described are Australian unless stated. They differ between states and territories and change over time. For your situation, contact a legal aid service or a lawyer.",
+  safety: "General information only, not a substitute for first aid training or official emergency advice. In an emergency, call your local emergency number: 000 in Australia, 112 in Europe, 911 in the US and Canada, 999 in the UK.",
+  mind: "Educational content, not a substitute for professional support. If you're struggling, talk to your doctor or a crisis line in your country (in Australia, Lifeline on 13 11 14).",
 };
 const LAW_IDS = ["legal-system-au", "constitution-au", "contracts", "consumer-rights", "workplace-rights", "renting", "start-business-au", "making-a-will", "contractor-or-employee", "burnout-and-disconnecting"];
 const MONEY_IDS = ["lodging-your-tax-return", "super-housekeeping", "comparing-personal-loans", "getting-out-of-debt", "big-purchases-bnpl", "building-an-emergency-fund", "income-protection-insurance", "private-health-insurance-decoded", "making-an-insurance-claim"];
@@ -2611,7 +2615,7 @@ function settingsPanel() {
 }
 function aboutSheet() {
   openSheet(`<section class="stack"><div class="section-head"><h2>About Wisebyte</h2><span class="muted small num">v${APP.version}</span></div>
-    <p class="muted">Bite-sized lessons in knowledge, words, life skills, ideas and thinking, for curious Australians.</p>
+    <p class="muted">Bite-sized lessons in knowledge, words, life skills, ideas and thinking, for curious people.</p>
     <div class="set-list">
       <button class="set-row" data-act="restore"><span>Restore purchases<small>Already subscribed on this account?</small></span></button>
       <button class="set-row" data-act="manage-sub"><span>Manage subscription<small>${WBStore.webBilling ? "Change or cancel your plan" : "Change or cancel in your App Store account settings"}</small></span></button>
@@ -2620,7 +2624,7 @@ function aboutSheet() {
       <button class="set-row" data-act="open-doc" data-id="mailto:${APP.email}?subject=Wisebyte%20support"><span>Contact support<small>${esc(APP.email)}</small></span></button>
       <button class="set-row" data-act="reset-sheet"><span style="color:var(--bad)">Reset all progress</span></button>
     </div>
-    <p class="disclaimer">Wisebyte is for general education and interest. Lessons on health, money, law, safety and wellbeing are general information only, not professional advice, and don't consider your circumstances. Always seek advice from a qualified professional about your own situation. In an emergency, call Triple Zero (000). For crisis support, call Lifeline on 13 11 14.</p>
+    <p class="disclaimer">Wisebyte is for general education and interest. Lessons on health, money, law, safety and wellbeing are general information only, not professional advice, and don't consider your circumstances. Always seek advice from a qualified professional about your own situation. In an emergency, call your local emergency number (000 in Australia). For crisis support in Australia, call Lifeline on 13 11 14.</p>
     <p class="fine">© ${new Date().getFullYear()} ${esc(APP.developer)}. Your progress is stored only on this device.</p>
     <button class="btn ghost block" data-act="sheet-close">Done</button></section>`);
 }

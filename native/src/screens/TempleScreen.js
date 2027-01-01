@@ -89,7 +89,7 @@ function ReviewCard() {
 }
 
 export default function TempleScreen() {
-  const items = E.pillarItems(), n = items.filter(x => x.done).length;
+  const items = E.pillarItems(), n = items.filter(x => x.done).length, next = items.find(x => !x.done);
   const title = n === 5 ? "The temple stands" : n === 0 ? "Raise today's temple" : `${5 - n} ${5 - n === 1 ? "pillar" : "pillars"} left to raise`;
   return (
     <>
@@ -101,6 +101,7 @@ export default function TempleScreen() {
       <View style={{ alignItems: "center", paddingTop: 6 }}>
         <Temple items={items} onPick={pickPillar} />
       </View>
+      {n < 5 ? <Btn block title={`${n ? "Next" : "Start"}: ${next.name}`} onPress={() => pickPillar(next)} /> : null}
       <ReviewCard />
     </>
   );
