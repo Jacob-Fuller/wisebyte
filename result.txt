@@ -1,0 +1,47 @@
+RUNNING after first open
+RUNNING after reopening
+Anonymous analytics enabled. To opt out, set MAESTRO_CLI_NO_ANALYTICS environment variable to any value before running Maestro.
+
+Running on iPhone 17 - iOS 26.5 - 2842ADE0-EA39-4B18-B79F-3874B9EB5ECE
+ > Flow simulator-flow
+Launch app "au.wisebyte.wisebyte" with clear state... COMPLETED
+Assert that "Start: Knowledge" is visible... COMPLETED
+Take screenshot 02-temple... COMPLETED
+Tap on "Start: Knowledge"... COMPLETED
+Assert that "Start reading" is visible... COMPLETED
+Take screenshot 03-lesson... COMPLETED
+Tap on "Start reading"... COMPLETED
+Repeat 4 times...
+  Tap on "Next"... COMPLETED
+Repeat 4 times... COMPLETED
+Tap on "Test yourself"... COMPLETED
+Repeat 5 times...
+  Tap on point (50%,45%)... COMPLETED
+  Tap on (Optional) "Continue"... COMPLETED
+Repeat 5 times... COMPLETED
+Take screenshot 04-after-quiz... COMPLETED
+Tap on "Close"... COMPLETED
+Tap on "Library.*"... COMPLETED
+Take screenshot 05-library... COMPLETED
+Swipe from (50%,70%) to (50%,25%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 06-library-swiped... COMPLETED
+Tap on "Wisebyte Scroll.*"... COMPLETED
+Take screenshot 07-scroll... COMPLETED
+Swipe from (50%,75%) to (50%,30%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 08-scroll-swiped... COMPLETED
+Tap on (Optional) "Start reading"... WARNED
+Swipe from (97%,75%) to (97%,30%) in 300 ms... COMPLETED
+Swipe from (50%,75%) to (50%,30%) in 300 ms... COMPLETED
+Swipe from (50%,75%) to (50%,30%) in 300 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 09-scroll-further... COMPLETED
+Tap on "Arena.*"... COMPLETED
+Take screenshot 10-arena... COMPLETED
+Tap on "Wisebyte Scroll.*"... COMPLETED
+Take screenshot 11-scroll-kept-place... COMPLETED
+Launch app "au.wisebyte.wisebyte"... COMPLETED
+Assert that ".*Knowledge.*" is visible... COMPLETED
+Take screenshot 12-reopened... COMPLETED
+RUNNING at the end
