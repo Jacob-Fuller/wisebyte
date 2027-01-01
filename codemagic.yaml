@@ -1,175 +1,19 @@
-# Codemagic cloud build for the Wisebyte iOS app.
-# Builds on Codemagic's Macs from this repo and uploads to TestFlight,
-# so no Mac is needed locally. Setup steps are in ios-app/README.md.
+# This branch only submits a finished version to App Review. Builds live on the testflight branch.
 workflows:
-  wisebyte-ios:
-    name: Wisebyte iOS → TestFlight
-    max_build_duration: 60
-    instance_type: mac_mini_m2
-    integrations:
-      app_store_connect: Wisebyte ASC
-    environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: au.wisebyte.wisebyte
-      vars:
-        APP_STORE_APPLE_ID: "6818404230"   # Wisebyte in App Store Connect
-      node: 22
-      xcode: latest
-      cocoapods: default
-    scripts:
-      - name: Install dependencies
-        script: cd ios-app && npm install
-      - name: Generate and patch the iOS project
-        script: cd ios-app && npm run prepare-ios
-      - name: Apply signing profiles
-        script: xcode-project use-profiles --project ios-app/ios/App/App.xcodeproj
-      - name: Set build number
-        script: |
-          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
-          cd ios-app/ios/App && agvtool new-version -all $((LATEST + 1))
-      - name: Build the app
-        script: |
-          xcode-project build-ipa \
-            --workspace ios-app/ios/App/App.xcworkspace \
-            --scheme App
-    artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
-
-  # Native (React Native / Expo) Wisebyte app in native/. Replaces the web-wrapped build above.
-  # Starts by itself when the `testflight` branch is pushed (or a tag like testflight-2026-11-04),
-  # or start it by hand in Codemagic. Pushing to main alone never builds.
-  wisebyte-native: &native
-    name: Wisebyte native → TestFlight
-    max_build_duration: 90
+  wisebyte-submit:
+    name: Wisebyte → App Review
+    max_build_duration: 40
     instance_type: mac_mini_m2
     triggering:
-      events:
-        - push
-        - tag
+      events: [push]
       branch_patterns:
-        - pattern: 'testflight'
+        - pattern: 'submit-app-store'
           include: true
           source: true
-      tag_patterns:
-        - pattern: 'testflight-*'
-          include: true
     integrations:
       app_store_connect: Wisebyte Admin
-    environment:
-      vars:
-        APP_STORE_APPLE_ID: "6818404230"
-      node: 22
-      xcode: 26.5   # not "latest": apps built with Xcode 27 close on opening until Expo is on SDK 58+ (needed by April 2027)
-      cocoapods: default
     scripts:
-      - name: Install dependencies
+      - name: Submit
         script: |
-          cd native
-          npm install --legacy-peer-deps --no-audit --no-fund
-          npx expo install --fix -- --legacy-peer-deps
-          npx expo install --check || true
-      - name: Check the JavaScript bundle
-        script: |
-          cd native
-          npx expo export --platform ios --output-dir /tmp/wb-export
-      - name: Generate the iOS project
-        script: |
-          cd native
-          npx expo prebuild --platform ios --clean --no-install
-          # reminders are local notifications only, so no push entitlement (the App Store profile has none)
-          for f in ios/*/*.entitlements; do /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$f" 2>/dev/null || true; done
-          cd ios && pod install
-          # current Xcode refuses pods that ask for iOS versions older than 15
-          perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = (\d+)(\.\d+)?;/$1 < 15 ? "IPHONEOS_DEPLOYMENT_TARGET = 15.1;" : $&/e' Pods/Pods.xcodeproj/project.pbxproj
-      - name: Check the iOS SDK
-        script: |
-          SDK=$(xcrun --sdk iphoneos --show-sdk-version); echo "iOS SDK $SDK"
-          if [ "${SDK%%.*}" -ge 27 ] && ! grep -q UIApplicationSceneManifest native/ios/Wisebyte/Info.plist; then
-            echo "This app would close on opening when built with the iOS $SDK SDK. Use Xcode 26."; exit 1
-          fi
-      - name: Set build number
-        script: |
-          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
-          cd native/ios && agvtool new-version -all $((LATEST + 1))
-      # Signed by Apple's cloud-managed distribution certificate through the App Store Connect key,
-      # so this app doesn't depend on (or use up) one of the account's limited certificates.
-      - name: Build the app
-        script: |
-          cd native/ios
-          xcodebuild -workspace Wisebyte.xcworkspace -scheme Wisebyte -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath /tmp/Wisebyte.xcarchive archive \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEVELOPMENT_TEAM=S2G6YDJ2SY > /tmp/archive.log 2>&1 || {
-              grep -hE "error:|\*\* ARCHIVE FAILED" -A3 /tmp/archive.log | head -120
-              exit 1
-            }
-          echo "archived"
-      - name: Sign and export
-        script: |
-          set -e
-          KEY=/tmp/AuthKey_wisebyte.p8
-          trap 'rm -f "$KEY"' EXIT
-          # the key can arrive as text, with escaped line breaks, or as a file reference; never print it
-          python3 - "$KEY" <<'PY'
-          import os, re, sys
-          k = os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY", "")
-          print("key present:", bool(k), "| file reference:", k.startswith("@file:"), "| build number:", os.environ.get("BUILD_NUMBER"))
-          if k.startswith("@file:"): k = open(k[6:]).read()
-          elif k.startswith("@env:"): k = os.environ.get(k[5:], "")
-          k = k.replace("\\n", "\n").strip().strip('"')
-          m = re.search(r"-----BEGIN PRIVATE KEY-----(.*?)-----END PRIVATE KEY-----", k, re.S)
-          body = re.sub(r"\s+", "", m.group(1) if m else k)
-          if not body: sys.exit("No App Store Connect key available to this build")
-          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(body[i:i+64] for i in range(0, len(body), 64)) + "\n-----END PRIVATE KEY-----\n"
-          fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600); os.write(fd, pem.encode()); os.close(fd)
-          PY
-          cat > /tmp/export.plist <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>export</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>teamID</key><string>S2G6YDJ2SY</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath /tmp/Wisebyte.xcarchive -exportPath "$CM_BUILD_DIR/build/ios/ipa" \
-            -exportOptionsPlist /tmp/export.plist -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY" -authenticationKeyID "$APP_STORE_CONNECT_KEY_IDENTIFIER" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
-          ls -la "$CM_BUILD_DIR/build/ios/ipa"
-    artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/archive.log
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
-
-  # Same native build, but with the paywall unlocked for TestFlight testing.
-  # Never submit a build from this workflow to App Review: use "Wisebyte native → TestFlight" for that.
-  wisebyte-native-tester:
-    <<: *native
-    name: Wisebyte native (tester) → TestFlight
-    triggering:
-      events:
-        - tag
-      tag_patterns:
-        - pattern: 'tester-*'
-          include: true
-    environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: au.wisebyte.wisebyte
-      vars:
-        APP_STORE_APPLE_ID: "6818404230"
-        EXPO_PUBLIC_TESTER_UNLOCK: "1"
-      node: 22
-      xcode: 26.5   # not "latest": apps built with Xcode 27 close on opening until Expo is on SDK 58+ (needed by April 2027)
-      cocoapods: default
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pyjwt cryptography
+          /tmp/v/bin/python native/scripts/submit.py
