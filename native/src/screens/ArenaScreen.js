@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
+import { Text } from "../components/Text";
 import * as E from "../engine";
 import { C, F, PC, mix } from "../theme";
 import { Icon } from "../components/Icon";

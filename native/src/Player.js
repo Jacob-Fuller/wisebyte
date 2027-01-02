@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { View, Text, ScrollView, Animated, Pressable } from "react-native";
+import { View, ScrollView, Animated, Pressable } from "react-native";
+import { Text } from "./components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as E from "./engine";
 import { ui, changed } from "./bus";

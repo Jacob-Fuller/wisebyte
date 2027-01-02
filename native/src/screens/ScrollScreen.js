@@ -1,6 +1,7 @@
 /* Wisebyte Scroll: an endless feed of small, true ideas (embedded as its own tab) */
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { View, Text, FlatList, Share, Modal, ScrollView, Linking, AppState } from "react-native";
+import { View, FlatList, Share, Modal, ScrollView, Linking, AppState } from "react-native";
+import { Text } from "../components/Text";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SCROLL from "../data/scroll.json";

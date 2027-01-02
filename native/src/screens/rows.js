@@ -1,6 +1,7 @@
 /* List rows shared by several screens */
 import React, { useEffect, useState } from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
+import { Text } from "../components/Text";
 import * as E from "../engine";
 import { openSheet } from "../bus";
 import { C, F, PC } from "../theme";

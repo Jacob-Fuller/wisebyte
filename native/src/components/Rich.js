@@ -1,7 +1,8 @@
 /* Renders the small HTML strings the engine builds for questions
    (b, em, br, span/div with a class, ol/li) as native views. */
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Text";
 import { C, F } from "../theme";
 
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " };

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, Modal, Alert, BackHandler } from "react-native";
+import { View, ScrollView, Modal, Alert, BackHandler } from "react-native";
+import { Text } from "./components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ui, changed, openSheet } from "./bus";
 import { Auth } from "./auth";

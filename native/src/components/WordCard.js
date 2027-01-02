@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Text";
 import * as Speech from "expo-speech";
 import { setAudioModeAsync } from "expo-audio";
 import * as E from "../engine";

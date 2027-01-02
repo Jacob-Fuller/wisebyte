@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { View, Text, TextInput } from "react-native";
+import { View, TextInput } from "react-native";
+import { Text } from "../components/Text";
 import * as E from "../engine";
 import { ui, changed, openSheet, toast } from "../bus";
 import { C, F, PC } from "../theme";

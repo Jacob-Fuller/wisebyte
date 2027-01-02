@@ -33,10 +33,10 @@ jobs:
           build() { ./gradlew "$@" > /tmp/build.log 2>&1 || { grep -nE "^e: |error:|FAILED|What went wrong" -A4 /tmp/build.log | head -80 | tee ../../out/build-error.txt; exit 1; }; }
           build :app:assembleRelease -PreactNativeArchitectures=x86_64
           cp app/build/outputs/apk/release/app-release.apk /tmp/apk/plain.apk
-          touch ../index.js; echo "// tester" >> ../src/platform.js
+          rm -rf /tmp/metro-* ../node_modules/.cache; echo "// tester" >> ../src/purchases.js
           EXPO_PUBLIC_TESTER_UNLOCK=1 build :app:assembleRelease -PreactNativeArchitectures=x86_64
           cp app/build/outputs/apk/release/app-release.apk /tmp/apk/tester.apk
-          git -C ../.. checkout native/src/platform.js
+          git -C ../.. checkout native/src/purchases.js; rm -rf /tmp/metro-*
           build :app:bundleRelease
           ls -la app/build/outputs/bundle/release
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)

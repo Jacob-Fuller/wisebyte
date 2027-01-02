@@ -1,6 +1,7 @@
 /* Wisebyte Go: the audio tab (Listen, Library, Compendium, You), the mini player and the full player */
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, Modal, PanResponder } from "react-native";
+import { View, ScrollView, Modal, PanResponder } from "react-native";
+import { Text } from "../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as A from "../audio";
 import * as E from "../engine";

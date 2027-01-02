@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, Modal, StyleSheet, AppState, BackHandler } from "react-native";
+import { View, ScrollView, Modal, StyleSheet, AppState, BackHandler } from "react-native";
+import { Text } from "./components/Text";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";

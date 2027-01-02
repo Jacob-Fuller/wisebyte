@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, TextInput, ScrollView, Modal, KeyboardAvoidingView, Platform, Linking } from "react-native";
+import { View, TextInput, ScrollView, Modal, KeyboardAvoidingView, Platform, Linking } from "react-native";
+import { Text } from "./components/Text";
 import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
 import * as E from "./engine";
