@@ -1,0 +1,42 @@
+RUNNING paywall build
+Anonymous analytics enabled. To opt out, set MAESTRO_CLI_NO_ANALYTICS environment variable to any value before running Maestro.
+
+Running on test
+ > Flow android-flow
+Launch app "au.wisebyte.wisebyte" with clear state... COMPLETED
+Assert that "Start: Knowledge" is visible... COMPLETED
+Take screenshot 02-temple... COMPLETED
+Tap on "Start: Knowledge"... COMPLETED
+Assert that "Start reading" is visible... COMPLETED
+Take screenshot 03-lesson... COMPLETED
+Tap on "Start reading"... COMPLETED
+Take screenshot 04-page... COMPLETED
+Press back... COMPLETED
+Assert that "Library.*" is visible... COMPLETED
+Tap on "Library.*"... COMPLETED
+Take screenshot 05-library... COMPLETED
+Swipe from (50%,70%) to (50%,25%) in 600 ms... COMPLETED
+Take screenshot 06-library-swiped... COMPLETED
+Tap on "Arena.*"... COMPLETED
+Take screenshot 07-arena... COMPLETED
+Tap on "Wisebyte Scroll.*"... COMPLETED
+Take screenshot 08-scroll... COMPLETED
+Swipe from (50%,75%) to (50%,30%) in 400 ms... COMPLETED
+Take screenshot 09-scroll-swiped... COMPLETED
+Tap on ".*Account", Index: 0... COMPLETED
+Take screenshot 10-account... COMPLETED
+Repeat 8 times...
+  Swipe from (50%,75%) to (50%,20%) in 250 ms... COMPLETED
+Repeat 8 times... COMPLETED
+Scrolling UP until "Create account" is visible with speed 40, visibility percentage 50%, timeout 60000 ms, with centering disabled... COMPLETED
+Tap on "Create account", Index: 0... COMPLETED
+Assert that "Create your account" is visible... COMPLETED
+Take screenshot 11-signup... COMPLETED
+Tap on Below "Confirm password"... COMPLETED
+Take screenshot 12-signup-keyboard... COMPLETED
+Press back... COMPLETED
+Press back... COMPLETED
+Press back... COMPLETED
+Assert that "Raise today's temple" is visible... COMPLETED
+Take screenshot 13-back-to-temple... COMPLETED
+RUNNING after the walk-through
