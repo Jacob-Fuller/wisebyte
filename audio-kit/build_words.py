@@ -54,11 +54,34 @@ def heard(a):
     DEC.activate_search("any"); h = run(pcm16(a)); return re.sub(r"\(\d\)", "", h.hypstr) if h else ""
 
 
-def fit(a, w):
-    """how well the sound matches this word, per frame (higher is better)"""
-    DEC.add_jsgf_string("one", f"#JSGF V1.0; grammar g; public <w> = {KEY[w]};"); DEC.activate_search("one")
-    h = run(pcm16(a)); sg = [x for x in (DEC.seg() or []) if x.word.startswith("w_")] if h else []
-    return sum(x.ascore for x in sg) / max(1, sum(x.end_frame - x.start_frame + 1 for x in sg)) if sg else -1e9
+SOUND = dict(IY="i", IH="u", EH="e", AE="a", AH="u", ER="u", UH="u", UW="w", OW="o", AO="0", AA="0", EY="E", AY="I", OY="O", AW="A", S="s", Z="s", SH="S", ZH="S", CH="C", JH="J",
+             T="t", D="t", TH="f", DH="f", F="f", V="v", P="p", B="b", K="k", G="g", M="m", N="n", NG="n", L="l", W="W", Y="", HH="h", R="")
+SWAPS = dict(G=["JH"], JH=["G"], K=["CH", "SH", "S"], CH=["K"], SH=["K"], S=["K"], AY=["IH", "IY"], EY=["AE", "AA"], AE=["EY", "AA"], IY=["EH", "AY"], EH=["IY"], IH=["AY"], OW=["AA"], AA=["OW", "AE"], UW=["AH"], HH=["JH"])
+SPELT = dict(G="g", JH="g", K="c", CH="ch", SH="ch", S="c", HH="j")
+
+
+def gist(ps):
+    """a pronunciation with differences nobody would call wrong (weak vowels, r-colouring, voicing of s) removed"""
+    o = "".join(SOUND.get(p, "") for p in ps); return re.sub(r"(.)\1+", r"\1", re.sub(r"u(?=[lnm])", "", o))
+
+
+TESTS = [0]
+def said(a, w):
+    """"" if the word is said the way the app writes it, otherwise the wrong pronunciation it sounds more like"""
+    ps = phones(WB[w]["ipa"]).split(); good, bad = {" ".join(ps)}, set()
+    for i in range(1, 5):
+        u = DEC.lookup_word(w if i == 1 else f"{w}({i})")
+        if u: (good if gist(u.split()) == gist(ps) else bad).add(u)
+    for i, p in enumerate(ps):
+        for q in SWAPS.get(p, []):
+            if p in SPELT and SPELT[p] not in w: continue
+            v = ps[:i] + [q] + ps[i + 1:]
+            if gist(v) != gist(ps): bad.add(" ".join(v))
+    TESTS[0] += 1; keys = {f"v{TESTS[0]}x{j}": v for j, v in enumerate(sorted(good) + sorted(bad))}
+    for j, (k, v) in enumerate(keys.items()): DEC.add_word(k, v, j == len(keys) - 1)
+    DEC.add_jsgf_string("var", "#JSGF V1.0; grammar g; public <w> = " + " | ".join(keys) + ";"); DEC.activate_search("var")
+    h = run(pcm16(a)); v = keys.get(h.hypstr) if h else None
+    return "" if v in good else (v or "?")
 
 
 def speech(a):
@@ -87,10 +110,10 @@ def candidates(folder, w):
 def choose(folder, w):
     C = []
     for n, a, s, t, extra in candidates(folder, w):
-        c = a[s:t]; C.append(dict(take=n, a=a, s=s, t=t, secs=(t - s) / RATE, extra=extra, ok=heard(c) == KEY[w], fit=fit(c, w)))
+        c = a[s:t]; C.append(dict(take=n, a=a, s=s, t=t, secs=(t - s) / RATE, extra=extra, ok=heard(c) == KEY[w], wrong=said(c, w)))
     if not C: return None, []
     med = np.median([c["secs"] for c in C])
-    for c in C: c["rank"] = c["fit"] - 40 * abs(np.log(c["secs"] / med)) - (1000 if not c["ok"] else 0) - (15 if c["extra"] else 0)
+    for c in C: c["rank"] = (-500 if c["wrong"] else 0) - 40 * abs(np.log(c["secs"] / med)) - (1000 if not c["ok"] else 0) - (15 if c["extra"] else 0)
     C.sort(key=lambda c: -c["rank"]); return C[0], C
 
 
@@ -112,7 +135,7 @@ def main(argv):
         d = os.path.join(raw, slug(w))
         if not os.path.isdir(d): continue
         b, C = choose(d, w)
-        rep[w] = dict(take=b and b["take"], ok=bool(b and b["ok"]), fit=b and round(float(b["fit"]), 1), secs=b and round(float(b["secs"]), 2), extra=b and b["extra"], good=sum(c["ok"] for c in C), of=len(C))
+        rep[w] = dict(take=b and b["take"], ok=bool(b and b["ok"]), wrong=b and b["wrong"], secs=b and round(float(b["secs"]), 2), extra=b and b["extra"], good=sum(c["ok"] for c in C), of=len(C))
         if b: finish(b, os.path.join(dst, slug(w) + ".m4a"))
     have = [w for w in WB if os.path.exists(os.path.join(dst, slug(w) + ".m4a"))]
     with open(os.path.join(NATIVE, "src/data/wordAudio.js"), "w", encoding="utf-8") as f:
@@ -124,4 +147,4 @@ def main(argv):
 
 if __name__ == "__main__":
     for w, r in main(sys.argv[1:]).items():
-        if "-v" in sys.argv or not r["ok"] or r["extra"]: print(w, r)
+        if "-v" in sys.argv or not r["ok"] or r["extra"] or r["wrong"]: print(w, r)

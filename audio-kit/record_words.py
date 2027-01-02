@@ -29,7 +29,10 @@ def main(argv):
         i = argv.index("--limit"); limit = int(argv[i + 1]); del argv[i:i + 2]
     words = json.load(open(os.path.join(HERE, "words.json"), encoding="utf-8"))
     os.makedirs(OUT, exist_ok=True)
-    done = lambda w: all(os.path.exists(os.path.join(OUT, slug(w), n + ".flac")) for n, _ in TAKES)
+    # words the first pass got wrong: audio-kit/redo.json {word: [spellings that are read out correctly]}
+    rp = os.path.join(HERE, "redo.json"); redo = json.load(open(rp, encoding="utf-8")) if os.path.exists(rp) else {}
+    takes = lambda w: TAKES + [(f"solo_r{i}{k}", t) for i, t in enumerate(redo.get(w, [])) for k in range(4)]
+    done = lambda w: all(os.path.exists(os.path.join(OUT, slug(w), n + ".flac")) for n, _ in takes(w))
     todo = argv or [w for w in words if not done(w)]
     if limit: todo = todo[:limit]
     if not todo: return print("Every word is already recorded.")
@@ -43,7 +46,8 @@ def main(argv):
     t0 = time.time()
     for n, w in enumerate(todo, 1):
         d = os.path.join(OUT, slug(w)); os.makedirs(d, exist_ok=True)
-        for k, (name, line) in enumerate(TAKES):
+        for k, (name, line) in enumerate(takes(w)):
+            if os.path.exists(os.path.join(d, name + ".flac")): continue
             torch.manual_seed(1000 + k)
             with torch.inference_mode():
                 a = model.generate(line.format(w=w, W=w[0].upper() + w[1:]), temperature=0.7).squeeze(0).cpu().numpy().astype(np.float32)
