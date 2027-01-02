@@ -114,6 +114,8 @@ def choose(folder, w):
     if not C: return None, []
     med = np.median([c["secs"] for c in C])
     for c in C: c["rank"] = (-500 if c["wrong"] else 0) - 40 * abs(np.log(c["secs"] / med)) - (1000 if not c["ok"] else 0) - (15 if c["extra"] else 0)
+    if not any(c["ok"] for c in C):                       # the recogniser doesn't know this one: trust the plain reading over a respelled one
+        for c in C: c["rank"] -= 100 * c["take"].startswith("solo_r")
     C.sort(key=lambda c: -c["rank"]); return C[0], C
 
 
@@ -136,7 +138,12 @@ def main(argv):
         if not os.path.isdir(d): continue
         b, C = choose(d, w)
         rep[w] = dict(take=b and b["take"], ok=bool(b and b["ok"]), wrong=b and b["wrong"], secs=b and round(float(b["secs"]), 2), extra=b and b["extra"], good=sum(c["ok"] for c in C), of=len(C))
-        if b: finish(b, os.path.join(dst, slug(w) + ".m4a"))
+        # the slowed, finished clip has to be recognised too: take the best-ranked one that is
+        out = os.path.join(dst, slug(w) + ".m4a")
+        pick = next((c for c in C if c["ok"] and bool(c["wrong"]) <= bool(b["wrong"]) and heard(finish(c, out)) == KEY[w]), None)
+        rep[w]["clear"] = bool(pick)
+        if pick: rep[w]["take"] = pick["take"]
+        elif b: finish(b, out)
     have = [w for w in WB if os.path.exists(os.path.join(dst, slug(w) + ".m4a"))]
     with open(os.path.join(NATIVE, "src/data/wordAudio.js"), "w", encoding="utf-8") as f:
         f.write("/* Built by audio-kit/build_words.py. word -> bundled recording */\nexport default {\n" + "".join(f'  {json.dumps(w)}: require("../../assets/words/{slug(w)}.m4a"),\n' for w in have) + "};\n")
@@ -147,4 +154,4 @@ def main(argv):
 
 if __name__ == "__main__":
     for w, r in main(sys.argv[1:]).items():
-        if "-v" in sys.argv or not r["ok"] or r["extra"] or r["wrong"]: print(w, r)
+        if "-v" in sys.argv or not r["ok"] or r["extra"] or r["wrong"] or not r["clear"]: print(w, r)
