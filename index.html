@@ -2625,7 +2625,7 @@ function aboutSheet() {
       <button class="set-row" data-act="reset-sheet"><span style="color:var(--bad)">Reset all progress</span></button>
     </div>
     <p class="disclaimer">Wisebyte is for general education and interest. Lessons on health, money, law, safety and wellbeing are general information only, not professional advice, and don't consider your circumstances. Always seek advice from a qualified professional about your own situation. In an emergency, call your local emergency number (000 in Australia). For crisis support in Australia, call Lifeline on 13 11 14.</p>
-    <p class="fine">© ${new Date().getFullYear()} ${esc(APP.developer)}. Your progress is stored only on this device.</p>
+    <p class="fine">© ${new Date().getFullYear()} ${esc(APP.developer)}. Your progress is stored on this device${Auth.user() ? " and backed up to your account" : ""}.</p>
     <button class="btn ghost block" data-act="sheet-close">Done</button></section>`);
 }
 function resetSheet() {
