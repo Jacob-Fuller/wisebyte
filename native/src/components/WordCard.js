@@ -1,18 +1,28 @@
 import React from "react";
 import { View, Text } from "react-native";
 import * as Speech from "expo-speech";
-import { setAudioModeAsync } from "expo-audio";
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import WORD_AUDIO from "../data/wordAudio";
 import * as E from "../engine";
 import { C, F } from "../theme";
 import { Icon } from "./Icon";
 import { Tap, Pips } from "./ui";
 
-/* a tapped word plays even with the iPhone on silent; one read out by itself respects the silent switch */
+/* words are the narrator's recordings (data/wordAudio.js); the phone's own voice is only for a word with none yet.
+   a tapped word plays even with the iPhone on silent; one read out by itself respects the silent switch */
+let player = null;
 export async function speak(w, auto) {
   try {
     await setAudioModeAsync(auto === true ? { playsInSilentMode: false, interruptionMode: "mixWithOthers" } : { playsInSilentMode: true, interruptionMode: "duckOthers" }).catch(() => {});
     Speech.stop();
-    Speech.speak(w, { language: "en-AU", rate: 0.9 });
+    if (WORD_AUDIO[w]) {
+      if (!player) player = createAudioPlayer(null);
+      player.replace(WORD_AUDIO[w]);
+      player.play();
+    } else {
+      if (player) player.pause();
+      Speech.speak(w, { language: "en-AU", rate: 0.9 });
+    }
   } catch (e) {}
 }
 E.hooksPlayer.speak = w => speak(w, true);
