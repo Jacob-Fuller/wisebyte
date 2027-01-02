@@ -43,8 +43,34 @@
           "recordAudioAndroid": false
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-mono.png",
+          "color": "#C08F5C"
+        }
+      ],
       "expo-font",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      "./plugins/android-tidy"
+    ],
+    "android": {
+      "package": "au.wisebyte.wisebyte",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon.png",
+        "monochromeImage": "./assets/android-mono.png",
+        "backgroundColor": "#141210"
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    }
   }
 }

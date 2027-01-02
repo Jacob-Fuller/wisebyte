@@ -5,6 +5,7 @@ import { ui, changed, toast } from "./bus";
 import { AppState } from "react-native";
 import * as E from "./engine";
 import { Auth, webEntitlement } from "./auth";
+import { ANDROID } from "./platform";
 
 const CFG = {
   name: "Wisebyte", price: "$9.99", ios: "au.wisebyte.wisebyte.monthly",
@@ -14,7 +15,7 @@ const CACHE_KEY = "wisebyte.sub.wisebyte";
 const GRACE = 40 * 864e5;
 /* Tester builds only: set by the "Wisebyte native (tester) → TestFlight" Codemagic workflow. Never set for a build sent to App Review. */
 const TESTER = process.env.EXPO_PUBLIC_TESTER_UNLOCK === "1";
-const S = { mode: WbStore ? "apple" : "preview", own: false, life: false, prices: {}, intro: {}, busy: false, ready: false };
+const S = { mode: WbStore ? (ANDROID ? "google" : "apple") : "preview", own: false, life: false, prices: {}, intro: {}, busy: false, ready: false };
 
 const remember = () => Store.set(CACHE_KEY, { own: S.own, all: false, life: S.life, at: Date.now() });
 function recall() { const r = Store.get(CACHE_KEY, null); if (!r) return; if (r.life) S.life = true; if (Date.now() - r.at < GRACE) S.own = !!r.own; }
@@ -41,7 +42,7 @@ async function refresh() {
     const owned = await WbStore.owned();
     S.own = owned.includes(CFG.ios);
     if (owned.includes(CFG.iosLife)) S.life = true;
-    else if (S.life && WbStore.revoked && (await WbStore.revoked([CFG.iosLife])).includes(CFG.iosLife)) S.life = false;   // refunded by Apple
+    else if (S.life && WbStore.revoked && (await WbStore.revoked([CFG.iosLife])).includes(CFG.iosLife)) S.life = false;   // refunded by the store
     remember();
   } catch (e) {}
   sync();

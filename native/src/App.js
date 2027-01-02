@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, Modal, StyleSheet, AppState } from "react-native";
+import { View, Text, ScrollView, Modal, StyleSheet, AppState, BackHandler } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
@@ -14,13 +14,14 @@ import { C, F } from "./theme";
 import { Icon } from "./components/Icon";
 import { Tap } from "./components/ui";
 import TempleScreen from "./screens/TempleScreen";
-import LibraryScreen, { InnerScreen } from "./screens/LibraryScreen";
+import LibraryScreen, { InnerScreen, goLib } from "./screens/LibraryScreen";
 import ArenaScreen from "./screens/ArenaScreen";
 import AccountScreen from "./screens/AccountScreen";
 import ScrollScreen from "./screens/ScrollScreen";
 import Player from "./Player";
 import Paywall from "./Paywall";
 import Sheets from "./Sheets";
+import { EDGE } from "./platform";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -105,6 +106,15 @@ function Root() {
   useEffect(() => subscribe(v => setV(v)), []);
   /* reopened from the background: redraw, so a new day shows a new temple */
   useEffect(() => { const s = AppState.addEventListener("change", st => { if (st === "active") changed(); }); return () => s.remove(); }, []);
+  /* Android's back button: out of a Library page, then to the Temple, then out of the app */
+  useEffect(() => {
+    const b = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (ui.tab === "inner" || (ui.tab === "library" && (ui.libPillar || ui.libArea || ui.libSubject || ui.learnCat !== "all"))) { goLib(); return true; }
+      if (ui.tab !== "today") { goTab("today"); return true; }
+      return false;
+    });
+    return () => b.remove();
+  }, []);
   const playing = !!E.player.P;
   /* once opened, Scroll stays loaded behind the other tabs so you come back to the same card */
   const onScroll = ui.tab === "scroll", scrollOpened = useRef(false);
@@ -120,7 +130,7 @@ function Root() {
       </View>
       <TabBar />
       <Sheets host="root" />
-      <Modal visible={playing} animationType="slide" presentationStyle="fullScreen" onRequestClose={E.closePlayer}>
+      <Modal visible={playing} animationType="slide" presentationStyle="fullScreen" {...EDGE} onRequestClose={E.closePlayer}>
         <Boundary><View style={{ flex: 1 }}><Player /><Sheets host="player" /><Toast /></View></Boundary>
       </Modal>
       <Paywall />

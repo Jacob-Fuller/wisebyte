@@ -13,6 +13,8 @@ import { WordCard } from "./components/WordCard";
 import { SetRow } from "./screens/AccountScreen";
 import { ago } from "./util";
 import * as Notify from "./notify";
+import { STORE, EDGE } from "./platform";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export const DOCS = { privacy: "https://wisebyte.app/privacy.html", terms: "https://wisebyte.app/terms.html" };
 export const EMAIL = "contact@wisebyte.app";
@@ -76,7 +78,7 @@ function AboutSheet() {
       <Text style={T.muted}>Bite-sized lessons in knowledge, words, life skills, ideas and thinking, for curious people.</Text>
       <View style={{ gap: 6 }}>
         <SetRow title="Restore purchases" sub="Already subscribed on this account?" onPress={() => Purchases.restore().then(() => toast(Purchases.entitled() ? "Subscription restored" : "No active subscription found"))} />
-        <SetRow title="Manage subscription" sub="Change or cancel in your App Store account settings" onPress={() => Purchases.manage()} />
+        <SetRow title="Manage subscription" sub={`Change or cancel in your ${STORE.settings}`} onPress={() => Purchases.manage()} />
         <SetRow title="Privacy Policy" sub="How Wisebyte handles your data" onPress={() => openDoc("privacy")} />
         <SetRow title="Terms of Use" onPress={() => openDoc("terms")} />
         <SetRow title="Contact support" sub={EMAIL} onPress={() => Linking.openURL(`mailto:${EMAIL}?subject=Wisebyte%20support`).catch(() => toast(EMAIL))} />
@@ -203,7 +205,7 @@ function Body({ s }) {
       text={"This permanently deletes your Wisebyte account, its email address and all your progress, including on this device. It can't be undone. " + (
         plan === "life" ? "You'll also lose Wisebyte Lifetime. You bought it at wisebyte.app, so it belongs to this account and we can't restore it."
         : plan === "monthly" ? "Your subscription from wisebyte.app will be cancelled and will stop straight away."
-        : "App Store purchases aren't affected: cancel a subscription in your App Store account.")}
+        : `${STORE.name} purchases aren't affected: cancel a subscription in your ${STORE.name} account.`)}
       onConfirm={() => Auth.deleteAccount().then(() => { closeSheet(); toast("Your account has been deleted"); changed(); }).catch(e => { closeSheet(); toast(e.message); })} />; }
   }
   return null;
@@ -213,12 +215,13 @@ function Body({ s }) {
 export default function Sheets({ host }) {
   const top = ui.paywall ? "paywall" : E.player.P ? "player" : "root";
   const s = ui.sheet;
+  const insets = useSafeAreaInsets(), android = Platform.OS === "android";
   if (host !== top) return null;
   return (
-    <Modal visible={!!s} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeSheet}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.ground }}>
+    <Modal visible={!!s} animationType="slide" presentationStyle="pageSheet" {...EDGE} onRequestClose={closeSheet}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.ground, paddingTop: android ? insets.top : 0 }}>
         <View style={{ alignItems: "center", paddingTop: 8 }}><View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: C.line }} /></View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 40 + (android ? insets.bottom : 0), gap: 14 }}>
           {s ? <Body s={s} /> : null}
           <Btn block kind="ghost" title={s && (s.type === "about") ? "Done" : s && (s.type === "auth" || s.type === "reset" || s.type === "delete") ? "Cancel" : "Close"} onPress={closeSheet} />
         </ScrollView>

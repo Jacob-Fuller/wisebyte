@@ -13,6 +13,7 @@ import { Tap } from "../components/ui";
 import { openDoc, EMAIL } from "../Sheets";
 import * as E from "../engine";
 import { AccountButton } from "./TempleScreen";
+import { ANDROID, EDGE } from "../platform";
 
 const { POOL, CATS, PILLARS, WEIGHTS } = SCROLL;
 /* every lesson's teaching points are Scroll cards too (id "pt:<lesson>:<n>"), so Scroll, Read and Listen share one library */
@@ -194,7 +195,7 @@ const Group = ({ children }) => <View style={{ backgroundColor: C.surface, borde
 const GroupTitle = ({ t }) => <Text style={{ fontFamily: F.body6, fontSize: 11.5, letterSpacing: 1.6, textTransform: "uppercase", color: MUTED, marginHorizontal: 4, marginBottom: 8 }}>{t}</Text>;
 
 function ScrollSheet({ view, setView, refresh, onKeep }) {
-  const [armed, setArmed] = useState(null);
+  const [armed, setArmed] = useState(null), insets = useSafeAreaInsets();
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(null), 3500); return () => clearTimeout(t); }, [armed]);
   if (!view) return null;
   let title = "Kept", body = null, back = null;
@@ -233,14 +234,14 @@ function ScrollSheet({ view, setView, refresh, onKeep }) {
     </>;
   }
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setView(null)}>
-      <View style={{ flex: 1, backgroundColor: C.ground, borderTopWidth: 3, borderTopColor: BRONZE }}>
+    <Modal visible animationType="slide" presentationStyle="pageSheet" {...EDGE} onRequestClose={() => (ANDROID && back ? back() : setView(null))}>
+      <View style={{ flex: 1, backgroundColor: C.ground, borderTopWidth: ANDROID ? 0 : 3, borderTopColor: BRONZE, paddingTop: ANDROID ? insets.top : 0 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingLeft: back ? 4 : 12, paddingRight: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
           {back ? <Tap onPress={back} accessibilityLabel="Back" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" fill="none" stroke={BODY} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg></Tap> : null}
           <Text style={{ flex: 1, fontFamily: F.display, fontSize: 26, color: C.ink, paddingLeft: 6 }}>{title}</Text>
           <Tap onPress={() => setView(null)} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}><Text style={{ fontFamily: F.body5, fontSize: 16, color: BODY }}>Close</Text></Tap>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>{body}</ScrollView>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 + (ANDROID ? insets.bottom : 0) }}>{body}</ScrollView>
       </View>
     </Modal>
   );

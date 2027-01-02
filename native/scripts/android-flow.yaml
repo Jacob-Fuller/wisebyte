@@ -1,0 +1,35 @@
+appId: au.wisebyte.wisebyte
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: "Start: Knowledge", timeout: 60000 }
+- takeScreenshot: 02-temple
+- tapOn: "Start: Knowledge"
+- extendedWaitUntil: { visible: "Start reading", timeout: 15000 }
+- takeScreenshot: 03-lesson
+- tapOn: "Start reading"
+- takeScreenshot: 04-page
+- back
+- extendedWaitUntil: { visible: "Library.*", timeout: 15000 }
+- tapOn: "Library.*"
+- takeScreenshot: 05-library
+- swipe: { start: "50%,70%", end: "50%,25%", duration: 600 }
+- takeScreenshot: 06-library-swiped
+- tapOn: "Arena.*"
+- takeScreenshot: 07-arena
+- tapOn: "Wisebyte Scroll.*"
+- takeScreenshot: 08-scroll
+- swipe: { start: "50%,75%", end: "50%,30%", duration: 400 }
+- takeScreenshot: 09-scroll-swiped
+- tapOn: { text: ".*Account", index: 0 }
+- takeScreenshot: 10-account
+- scrollUntilVisible: { element: "Create account", direction: DOWN }
+- tapOn: { text: "Create account", index: 0 }
+- extendedWaitUntil: { visible: "Create your account", timeout: 10000 }
+- takeScreenshot: 11-signup
+- tapOn: { below: "Confirm password" }
+- takeScreenshot: 12-signup-keyboard
+- back
+- back
+- back
+- extendedWaitUntil: { visible: "Raise today's temple", timeout: 10000 }
+- takeScreenshot: 13-back-to-temple

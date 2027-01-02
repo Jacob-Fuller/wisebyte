@@ -1,15 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, Modal, Alert } from "react-native";
+import { View, Text, ScrollView, Modal, Alert, BackHandler } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ui, changed, openSheet } from "./bus";
 import { Auth } from "./auth";
 import Purchases from "./purchases";
 import { C, F } from "./theme";
+import { ANDROID, STORE, EDGE } from "./platform";
 import { Logo } from "./components/Icon";
 import { Tap } from "./components/ui";
 import Sheets, { openDoc } from "./Sheets";
 
 const FEATURES = ["Every lesson and Compendium course, with mastery exams", "Wisebyte Scroll and the Arena's brain games", "Spaced Review, so you keep what you learn", "New lessons added regularly"];
+
+const RENEWAL = ANDROID
+  ? "Payment is charged to your Google account when you confirm. The subscription renews automatically each month until you cancel it. Manage or cancel any time in your Google Play subscriptions; you keep access until the end of the period you've paid for."
+  : "Payment is charged to your Apple ID when you confirm. The subscription renews automatically each month unless you cancel at least 24 hours before the end of the current period, and your account is charged for renewal within 24 hours before the period ends. Manage or cancel any time in your App Store account settings.";
 
 function Plan({ on, title, sub, price, per, onPress }) {
   return (
@@ -47,17 +52,17 @@ export default function Paywall() {
     try { r = await P.buy(pick); } catch (e) { setMsg(e.message || "Something went wrong. You haven't been charged."); return; }
     if (r !== "ok") return;
     if (P.entitled()) close();
-    /* Apple doesn't stop the monthly plan when Lifetime is bought */
+    /* the stores don't stop the monthly plan when Lifetime is bought */
     if (monthly && pick === "life") setTimeout(() => Alert.alert("Cancel your monthly plan", "Wisebyte Lifetime is yours. Your monthly plan keeps renewing until you cancel it.", [{ text: "Later", style: "cancel" }, { text: "Cancel monthly plan", onPress: () => P.manage() }]), 900);
   }
   async function restore() {
     setMsg("Checking…");
     await P.restore();
-    if (P.entitled()) close(); else setMsg("No active subscription was found for this Apple ID.");
+    if (P.entitled()) close(); else setMsg(`No active subscription was found for this ${STORE.account}.`);
   }
   const accountLabel = !Auth.user() ? "Create account or sign in" : "";
   return (
-    <Modal visible={!!pw} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => pw && pw.dismissable && close()}>
+    <Modal visible={!!pw} animationType="fade" presentationStyle="fullScreen" {...EDGE} onRequestClose={() => { if (pw && pw.dismissable) close(); else if (ANDROID) BackHandler.exitApp(); }}>
       <View style={{ flex: 1, backgroundColor: C.ground }}>
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28, paddingHorizontal: 18, gap: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>
           <View style={{ alignSelf: "center" }}><Logo size={56} color={C.accent} /></View>
@@ -79,9 +84,9 @@ export default function Paywall() {
             <Text style={{ fontFamily: F.body7, fontSize: 17, color: C.accentInk, textAlign: "center" }}>{P.busy ? "Please wait…" : buyLabel}</Text>
           </Tap>
           <Text style={{ minHeight: 20, fontFamily: F.body, fontSize: 14, color: C.ink, textAlign: "center" }}>{msg || pw?.reason || ""}</Text>
-          {preview ? <View style={{ padding: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.surface2 }}><Text style={{ fontFamily: F.body, fontSize: 13, color: C.ink2, textAlign: "center" }}>This is the preview version, so everything is already unlocked. Subscriptions are sold in the App Store version.</Text></View> : null}
+          {preview ? <View style={{ padding: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.surface2 }}><Text style={{ fontFamily: F.body, fontSize: 13, color: C.ink2, textAlign: "center" }}>This is the preview version, so everything is already unlocked. Subscriptions are sold in the {STORE.name} version.</Text></View> : null}
           <Text style={{ fontFamily: F.body, fontSize: 12, lineHeight: 18, color: C.ink2, textAlign: "center" }}>
-            {cfg.lifeName} is a one-time purchase of {P.price("life")} with no subscription. Monthly plan: auto-renewing subscription. {cfg.name} is {P.price("own")} a month.{tr ? " Free trials are for new subscribers; if you don't cancel before the trial ends, the subscription starts automatically." : ""} Payment is charged to your Apple ID when you confirm. The subscription renews automatically each month unless you cancel at least 24 hours before the end of the current period, and your account is charged for renewal within 24 hours before the period ends. Manage or cancel any time in your App Store account settings.
+            {cfg.lifeName} is a one-time purchase of {P.price("life")} with no subscription. Monthly plan: auto-renewing subscription. {cfg.name} is {P.price("own")} a month.{tr ? " Free trials are for new subscribers; if you don't cancel before the trial ends, the subscription starts automatically." : ""} {RENEWAL}
           </Text>
           {accountLabel ? <View style={{ flexDirection: "row", justifyContent: "center" }}><Link t={accountLabel} onPress={() => openSheet("auth", { mode: "signup" })} /></View> : null}
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 16, rowGap: 6 }}>
