@@ -22,7 +22,8 @@ appId: au.wisebyte.wisebyte
 - takeScreenshot: 09-scroll-swiped
 - tapOn: { text: ".*Account", index: 0 }
 - takeScreenshot: 10-account
-- scrollUntilVisible: { element: "Create account", direction: DOWN }
+- repeat: { times: 8, commands: [ { swipe: { start: "50%,75%", end: "50%,20%", duration: 250 } } ] }
+- scrollUntilVisible: { element: "Create account", direction: UP, timeout: 60000, visibilityPercentage: 50 }
 - tapOn: { text: "Create account", index: 0 }
 - extendedWaitUntil: { visible: "Create your account", timeout: 10000 }
 - takeScreenshot: 11-signup
